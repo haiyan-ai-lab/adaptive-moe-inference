@@ -1,13 +1,24 @@
 # Security Policy
 
+**English** | [简体中文](SECURITY.zh-CN.md)
+
+## Supported versions
+
+This repository does not currently maintain a separate versioned release line. Security fixes target the latest code on the default `main` branch; older commits are not maintained separately.
+
+| Version | Support status |
+|---|---|
+| Latest `main` | Supported |
+| Older commits | No separate maintenance |
+
 ## Secrets and private infrastructure
 
-真实凭据只能保存在 Git 忽略的本地文件中。禁止提交账号密码、访问密钥、Cookie、私钥、内部会话原文、客户数据或足以还原私人基础设施的配置。
+Real credentials must be kept only in local files ignored by Git. Never commit usernames or passwords, access keys, cookies, private keys, raw private-session transcripts, customer data, or configuration sufficient to reconstruct private infrastructure.
 
-如果秘密曾进入 Git，即使随后删除文件，也应视为已经泄露：立即轮换凭据，并从整个 Git 历史中清理，而不是只增加一次删除提交。
+If a secret ever enters Git, treat it as compromised even if the file is later deleted: rotate the credential immediately and remove it from the entire Git history rather than adding only a deletion commit.
 
 ## Reporting a vulnerability
 
-请使用 GitHub 的[私密安全公告入口](https://github.com/haiyan-ai-lab/adaptive-moe-inference/security/advisories/new)报告漏洞，不要在公开 Issue 中发布可利用细节或凭据。在完成风险评估和修复前，请避免公开披露。
+Report vulnerabilities through GitHub's [private security advisory form](https://github.com/haiyan-ai-lab/adaptive-moe-inference/security/advisories/new). Do not publish exploitable details or credentials in a public issue. Avoid public disclosure until risk assessment and remediation are complete.
 
-报告时请提供受影响版本、复现条件、潜在影响和建议缓解方式；请勿附带真实密钥、客户数据或不必要的内部环境信息。
+Include the affected version or commit, reproduction conditions, potential impact, and suggested mitigations. Do not attach real keys, customer data, or unnecessary details about internal environments. Reports are welcome in English or Simplified Chinese.

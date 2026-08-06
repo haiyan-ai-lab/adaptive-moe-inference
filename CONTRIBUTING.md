@@ -1,51 +1,53 @@
 # Contributing
 
-感谢参与本项目。提交代码或文档前，请先确认变更可公开、可复现且不包含任何凭据或内部数据。
+**English** | [简体中文](CONTRIBUTING.zh-CN.md)
 
-除明确标注来源的第三方材料外，向本项目提交原创贡献即表示同意按 Apache License 2.0 提供该贡献。
+Thank you for contributing to this project. Before submitting code or documentation, verify that the change is suitable for public release, reproducible, and free of credentials or internal data.
 
-## 工作方式
+Except for third-party material with clearly identified provenance, submitting an original contribution means that you agree to provide it under the Apache License 2.0.
 
-1. 一个变更只解决一个明确问题，避免混入无关格式化或顺手重构。
-2. 优化前先保存基线；优化后使用同一数据、并发、采样参数和统计口径比较。
-3. 对代码变更提供测试，对性能变更提供原始指标和复现命令，对文档变更检查链接与事实。
-4. 实验必须说明硬件、软件版本、模型与权重格式、推理参数、输入分布、预热方式和统计窗口。
-5. 第三方代码、模型、数据和图片必须注明来源、版本与许可证；无法确认再分发权时不得提交。
-6. 运行环境发生变化时同步更新 `environment-lock.json`；只提交白名单字段和校验结果，不提交原始环境 dump。
+## Working practices
 
-## Commit 规范
+1. Keep each change focused on one clear purpose; do not mix in unrelated formatting or opportunistic refactoring.
+2. Capture a baseline before optimizing. Compare the result using the same data, concurrency, sampling parameters, and statistical method.
+3. Include tests for code changes, raw measurements and reproduction commands for performance changes, and link and fact checks for documentation changes.
+4. Experiments must state the hardware, software versions, model and weight format, inference parameters, input distribution, warm-up procedure, and measurement window.
+5. Third-party code, models, data, and images must identify their source, version, and license. Do not submit material whose redistribution rights have not been established.
+6. Update `environment-lock.json` whenever the runtime environment changes. Commit only allowlisted fields and verification results, never raw environment dumps.
 
-采用 Conventional Commits：
+## Commit convention
+
+Use Conventional Commits:
 
 ```text
 <type>(optional-scope): <imperative summary>
 ```
 
-常用类型：
+Common types:
 
-- `feat`：新增能力
-- `fix`：修复问题
-- `perf`：有实测证据的性能改进
-- `refactor`：不改变外部行为的重构
-- `test`：测试与基准测试
-- `docs`：文档与技术报告
-- `build` / `ci`：构建与持续集成
-- `chore`：其他维护工作
+- `feat`: new capability
+- `fix`: bug fix
+- `perf`: performance improvement supported by measurements
+- `refactor`: internal change with no intended external behavior change
+- `test`: tests and benchmarks
+- `docs`: documentation and technical reports
+- `build` / `ci`: build and continuous-integration changes
+- `chore`: other maintenance
 
-示例：
+Examples:
 
 ```text
 perf(runtime): reduce scheduler overhead at batch size 8
 docs(report): add reproducible baseline methodology
 ```
 
-提交正文应解释“为什么”，性能提交还应给出测试环境、前后数据和质量回归结果。不得为了获得干净历史而隐去失败实验；失败结论可进入实验日志或报告附录。
+The commit body should explain why the change is needed. Performance commits must also include the test environment, before-and-after measurements, and quality-regression results. Do not hide failed experiments merely to create a clean history; record their findings in experiment logs or report appendices.
 
-## Pull Request 检查
+## Pull request checklist
 
-- 变更范围与动机清楚。
-- 测试或验证步骤可以复现。
-- 没有 `.env.local`、密码、Token、私钥、内部地址或私人会话内容。
-- 没有未经授权操作远程基础设施或 SMB。
-- 性能数字来自实测，并注明统计方法与误差。
-- 相关文档、变更记录和技术报告同步更新。
+- The scope and motivation are clear.
+- Tests or verification steps are reproducible.
+- The change contains no `.env.local`, password, token, private key, internal address, or private-session content.
+- No unauthorized operations were performed on remote infrastructure or SMB.
+- Performance claims come from measurements and state their statistical method and uncertainty.
+- Related documentation, change records, and technical reports are updated.
