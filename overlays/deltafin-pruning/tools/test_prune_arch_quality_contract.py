@@ -73,9 +73,11 @@ class PruneArchQualityContractTests(unittest.TestCase):
 
     def test_runner_is_guarded_and_records_checkpoints(self):
         runner = (TOOLS / "run_prune_arch_quality_case.sh").read_text()
+        discovery_runner = (TOOLS / "run_prune_structural_discovery.sh").read_text()
         self.assertIn("INVOCATION_ID", runner)
         self.assertIn("K3_MEMORY_MAX_GIB=100", runner)
         self.assertIn("K3_DISCOVERY_MAX_NEW=64", runner)
+        self.assertIn('50|64', discovery_runner)
         self.assertIn("K3_QUALITY_EARLY_STOP=0", runner)
         self.assertIn("--checkpoints 16,32,50,64", runner)
         self.assertIn("extract_quality_checkpoints.py", runner)

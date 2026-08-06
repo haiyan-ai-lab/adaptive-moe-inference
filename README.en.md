@@ -69,7 +69,7 @@ The pruned profile is a runtime layer mask; weights are not deleted and the full
 
 The full profile validates the structurally complete route; the 68-layer profile is an explicit opt-in for efficient local operation and deployment exploration. Same weights, two run modes, switchable at any time.
 
-68 is not an arbitrary layer count but the efficiency knee of the pruning curve: cutting to 84 layers delivers about +9.91%, cutting to 68 reaches **+35.75% with the process-read proxy/token down 31.23%**, and cutting further to 66 adds only 3.27%. This makes 68 layers the most valuable current balance of performance, read volume and answer quality.
+68 is not an arbitrary layer count but the efficiency knee of the pruning curve: cutting to 84 layers delivers about +9.91%, and cutting to 68 reaches **+35.75% with the process-read proxy/token down 31.23%**. In the separate single-stream depth sweep, the three paired 68-versus-66 runs improved median decode throughput by 3.27%; a separate fixed four-way [B4 approximate discovery](overlays/deltafin-pruning/tools/baselines/max-throughput-66-b4-ROUND_SUMMARY.md#result) measured 2.34%. The protocols differ, and neither result passed the 5% promotion gate, leaving 68 layers as the most valuable current balance of performance, read volume and answer quality.
 
 It leads the full profile on three core efficiency metrics: **+37.2%** decode throughput, **-27.8%** time to first token, and **-31.2%** process-read proxy per output token. Together, these gains materially improve data-supply efficiency and create clear headroom for lower I/O overhead and per-token operating cost.
 

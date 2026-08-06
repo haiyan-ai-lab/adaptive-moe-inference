@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "captured_at": "2026-08-05T14:53:25+08:00",
-  "release_updated_at": "2026-08-06T20:54:53+08:00",
+  "release_updated_at": "2026-08-06T22:37:17+08:00",
   "project_license": "Apache-2.0",
   "upstream": {
     "url": "https://github.com/gavamedia/deltafin.git",
@@ -36,11 +36,11 @@
       "raw_working_tree_patch_sha256": "3d8e577289899beb25bdf27196167d50bb9b56a5ba6f86dd2b236a2e5f506100",
       "raw_file_manifest_sha256": "00d2a3fbde10ef8ff1c18573775ac9e110e0213cc00c56781eb86c1e2e0f5bcc",
       "overlay_files": 290,
-      "overlay_bytes": 3415194,
+      "overlay_bytes": 3416257,
       "deleted_paths": [],
-      "sanitized_overlay_tree_sha256": "82fc0fd94b6f1af2717a985a44eca1565ec18d869eb54b6b2c66feb41874e64e",
+      "sanitized_overlay_tree_sha256": "930575807f60500401019e511c3df6c9c0200200e25458401fd8fba1cee72928",
       "sanitized_target_files": 406,
-      "sanitized_target_tree_sha256": "35df9b6ece4bd93ea1702f6def3bb661c23201fc8f20aac73c503902800fb466"
+      "sanitized_target_tree_sha256": "bf99a4fcec12be30c43ba7e76d89bcbff2ee3c5af99f0b5b15edf8f33c8eb194"
     }
   },
   "tree_hash_algorithm": "SHA-256 over sorted path NUL normalized-mode NUL binary-file-SHA256 tuples",
@@ -55,6 +55,7 @@
     "replace links to excluded raw benchmark directories with explicit handoff-candidate status text",
     "replace imported README relative links with pinned 905d8ed upstream links",
     "clarify /proc read_bytes labels as process-read proxies in public summaries",
+    "allow both established 50-token and architecture-comparison 64-token quality contracts",
     "normalize trailing blank lines in two imported Markdown summaries"
   ],
   "excluded": [

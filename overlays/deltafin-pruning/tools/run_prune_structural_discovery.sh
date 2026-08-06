@@ -76,11 +76,11 @@ elif [[ "$prefill_discovery" == 1 ]]; then
   fi
 elif [[ "$quality_gate" == 1 ]]; then
   # One longest pass only. Inspect streamed output at token 8/16/32/50 and
-  # stop when rubric is met; never rerun shorter caps.
-  if [[ "$max_new" != 50 ]]; then
-    echo 'K3_DISCOVERY_MAX_NEW must be 50 for a quality gate; use one longest pass' >&2
-    exit 2
-  fi
+  # stop when rubric is met; architecture comparisons may also capture token 64.
+  case "$max_new" in
+    50|64) ;;
+    *) echo 'K3_DISCOVERY_MAX_NEW must be 50 or 64 for a quality gate; use one longest pass' >&2; exit 2 ;;
+  esac
 elif [[ "$long_decode_discovery" == 1 ]]; then
   if [[ "$quality_gate" != 0 || "$max_new" != 32 ]]; then
     echo 'long-decode discovery requires K3_QUALITY_GATE=0 and K3_DISCOVERY_MAX_NEW=32' >&2

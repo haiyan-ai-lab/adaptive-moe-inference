@@ -1,5 +1,8 @@
 """Static safety contract for structural discovery runner."""
+import os
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
 
@@ -48,10 +51,29 @@ class StructuralDiscoveryRunnerTest(unittest.TestCase):
             'long_decode_discovery=${K3_LONG_DECODE_DISCOVERY:-0}',
             'long-decode discovery requires K3_QUALITY_GATE=0 and K3_DISCOVERY_MAX_NEW=32',
             'prefill and long-decode discovery modes are mutually exclusive',
-            'must be 50 for a quality gate; use one longest pass',
+            'case "$max_new" in',
+            '50|64',
+            'must be 50 or 64 for a quality gate; use one longest pass',
             'Inspect streamed output at token 8/16/32/50',
         ):
             self.assertIn(item, self.text)
+
+    def test_quality_gate_accepts_architecture_64_token_contract(self):
+        script = Path(__file__).with_name("run_prune_structural_discovery.sh")
+        env = os.environ.copy()
+        env.pop("INVOCATION_ID", None)
+        env.update({"K3_QUALITY_GATE": "1", "K3_DISCOVERY_MAX_NEW": "64"})
+        with tempfile.TemporaryDirectory() as output_dir:
+            result = subprocess.run(
+                ["bash", str(script), "68", "0", "2", output_dir],
+                capture_output=True,
+                check=False,
+                env=env,
+                text=True,
+            )
+        self.assertEqual(result.returncode, 64, result.stderr)
+        self.assertIn("refusing direct full-model run", result.stderr)
+        self.assertNotIn("must be 50 or 64", result.stderr)
 
 
 if __name__ == '__main__':

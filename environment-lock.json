@@ -13,10 +13,10 @@
       "safetensors_shards": 96
     },
     "deltafin_base_commit": "905d8ed145776a75e08344094dc5ed819dca775f",
-    "overlays_manifest_sha256": "363522eda617a88b124f9c834c11ef3a676cbe6aaf2367f0adcc0f2a40c66933",
+    "overlays_manifest_sha256": "ba8d65e0084f885a7b8017446fae9cdcbb584e3ff6a76e8a47babcf9b402ceba",
     "reconstructed_target_tree_sha256": {
       "deltafin-exact": "c0f19bd6c01873c2c39812ef752cee993be8415a0570bab1a51d4f9f4bfe50e0",
-      "deltafin-pruning": "35df9b6ece4bd93ea1702f6def3bb661c23201fc8f20aac73c503902800fb466"
+      "deltafin-pruning": "bf99a4fcec12be30c43ba7e76d89bcbff2ee3c5af99f0b5b15edf8f33c8eb194"
     }
   },
   "environment": {
