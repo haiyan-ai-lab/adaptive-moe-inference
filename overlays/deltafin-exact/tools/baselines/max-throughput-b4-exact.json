@@ -1,0 +1,63 @@
+{
+  "schema": "deltafin.frozen-baseline.v1",
+  "name": "max-throughput-b4-exact",
+  "classification": "exact_bulk_throughput",
+  "source_exact_commit": "0519f63",
+  "runtime": {
+    "blocks": 93,
+    "active_blocks": 93,
+    "routed_experts": 896,
+    "shared_experts": 2,
+    "top_k": 16,
+    "activation_dtype": "fp32",
+    "accumulation_dtype": "fp32",
+    "approximate": false,
+    "batch_size": 4,
+    "fixed_equal_length": true,
+    "ragged": false,
+    "max_new": 8,
+    "warmup_decode": 2
+  },
+  "environment": {
+    "K3_CUDA_INT8_DEQUANT": "on",
+    "K3_INT8_LM_HEAD": "1",
+    "K3_NATIVE_INT8": "on",
+    "K3_INT8_LM_HEAD_MAX_T": "4",
+    "K3_CUDA_INT8_GEMV_WARPS": "1",
+    "K3_CUDA_T1_FAST": "1",
+    "K3_CUDA_GROUP_SIZE": "4",
+    "K3_CUDA_PREFILL_GROUPED": "1",
+    "K3_CUDA_PREFILL_GROUP_SIZE": "4",
+    "K3_CUDA_PREFILL_SLOTS": "4",
+    "K3_CUDA_PREFILL_COMPLETION_ORDER": "0",
+    "K3_SPINE_PRELOAD_DEPTH": "2",
+    "K3_PREAD_RING": "1",
+    "K3_CUDA_STAGE_SLOTS": "2",
+    "K3_CUDA_UPLOAD_STREAM": "1",
+    "K3_CUDA_UMA_DIRECT_VIEW": "0",
+    "K3_CUDA_EXPERT_CACHE": "0",
+    "K3_SPEC": "0"
+  },
+  "frozen_evidence": {
+    "path": "bench-results/continuous-batch-b4-20260804-r1/run-001-b4/result.json",
+    "aggregate_steady_tps": 0.1937275958354331,
+    "per_request_steady_tps": 0.04843189895885827,
+    "prefill_seconds": 34.742633902,
+    "wall_seconds": 173.739760969,
+    "steady_physical_gb_per_emitted_token": 29.2115695616,
+    "cgroup_peak_bytes": 92242972672,
+    "process_swap_bytes": 0,
+    "cgroup_swap_bytes": 0,
+    "cuda_fallbacks": 0,
+    "oracle_rows_exact": true
+  },
+  "promotion_override": {
+    "requested_by_user": true,
+    "reason": "Freeze highest verified aggregate throughput as a separate bulk baseline.",
+    "single_request_latency_regression_pct": [46, 48],
+    "does_not_replace_single_stream_baseline": true
+  },
+  "oracle": "tools/oracles/max-throughput-b4-exact.json",
+  "runner": "tools/run_cuda_max_throughput_baseline.sh",
+  "rollback": "Use the frozen single-stream exact profile or batch size 1."
+}

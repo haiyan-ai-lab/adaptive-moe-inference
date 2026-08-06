@@ -1,0 +1,20 @@
+{
+  "schema": "deltafin.chat64-combined-service-manifest.v1",
+  "name": "chat64-g4s4-shared-prefix-t2-two-domain-pilot-v1",
+  "profile": "chat64_v1",
+  "max_new": 64,
+  "checkpoints": [8, 16, 32, 50, 64],
+  "prefix_token_ids": [163587, 2778, 6244, 878, 2482, 1, 163589],
+  "requests": [
+    {
+      "domain": "zh-daily",
+      "prompt": "请用约50个token直接回答，不要标题：为什么洗手能减少感染传播？请说明病原体与传播机制。",
+      "required_term_groups": [["病原", "细菌", "病毒", "微生物"], ["传播", "接触"]]
+    },
+    {
+      "domain": "code-python",
+      "prompt": "Answer directly in about 50 tokens: What guarantee does a Python context manager provide, including exception behavior?",
+      "required_term_groups": [["cleanup", "release", "close", "exit"], ["exception"]]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "deltafin.fixed-batch-oracles.v1",
+  "notes": [
+    "Token IDs come from independent full-93-block Top-16 greedy T1 runs.",
+    "This tracked oracle makes the frozen B4 baseline runnable without ignored benchmark artifacts."
+  ],
+  "prompts": [
+    {
+      "prompt": "The capital of France is",
+      "input_token_ids": [1008, 10484, 318, 15383, 387],
+      "completion_token_ids": [17374, 13, 646, 606, 142957, 37092, 387, 7081]
+    },
+    {
+      "prompt": "The capital of Japan is",
+      "input_token_ids": [1008, 10484, 318, 10417, 387],
+      "completion_token_ids": [40484, 13, 40484, 387, 276, 10484, 318, 10417]
+    },
+    {
+      "prompt": "The capital of China is",
+      "input_token_ids": [1008, 10484, 318, 9579, 387],
+      "completion_token_ids": [45880, 13, 8448, 1997, 1924, 3372, 10155, 5054]
+    },
+    {
+      "prompt": "The capital of Italy is",
+      "input_token_ids": [1008, 10484, 318, 19509, 387],
+      "completion_token_ids": [31082, 13, 1344, 387, 261, 5243, 472, 261]
+    }
+  ]
+}

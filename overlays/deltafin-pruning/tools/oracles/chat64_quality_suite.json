@@ -1,0 +1,34 @@
+{
+  "schema": "deltafin.chat64_quality_suite.v1",
+  "profile": "chat64_v1",
+  "max_new": 64,
+  "checkpoints": [8, 16, 32, 50, 64],
+  "chat": true,
+  "thinking": false,
+  "domains": {
+    "zh-daily": {
+      "prompt": "请用约50个token直接回答，不要标题：为什么洗手能减少感染传播？请说明病原体与传播机制。",
+      "required_concepts": ["去除或减少病原体", "降低接触传播"]
+    },
+    "en-daily": {
+      "prompt": "Answer directly in about 50 tokens: Why is two-factor authentication safer than a password alone?",
+      "required_concepts": ["second independent factor", "stolen password alone is insufficient"]
+    },
+    "code-python": {
+      "prompt": "Answer directly in about 50 tokens: What guarantee does a Python context manager provide, including exception behavior?",
+      "required_concepts": ["cleanup on context exit", "cleanup despite exceptions"]
+    },
+    "math-bayes": {
+      "prompt": "Answer directly in about 50 tokens: What does Bayes' theorem update, and how does evidence affect that update?",
+      "required_concepts": ["probability of a hypothesis", "new evidence"]
+    },
+    "research-rct": {
+      "prompt": "Answer directly in about 50 tokens: How do randomized controlled trials reduce confounding, and what limitation remains for generalizing results?",
+      "required_concepts": ["random assignment balances confounders", "isolates treatment effect", "external validity remains limited"]
+    },
+    "long-context": {
+      "prompt": "Read the passage, then answer directly in about 50 tokens. A hospital compared two otherwise similar wards for twelve weeks. Ward A installed reminder posters but made no supply changes. Ward B placed alcohol hand-rub dispensers beside every bed, trained staff to use them before and after patient contact, and audited compliance weekly. Staffing ratios, cleaning schedules, and patient case mix remained similar. Hand-hygiene compliance rose from 48 percent to 86 percent in Ward B, while Ward A changed little. New ward-acquired infections fell by 31 percent in Ward B and did not materially change in Ward A. Audits found no concurrent antibiotic-policy change. Question: Which intervention most likely reduced infections, and through what mechanism?",
+      "required_concepts": ["Ward B intervention", "improved hand hygiene reduces transmission"]
+    }
+  }
+}

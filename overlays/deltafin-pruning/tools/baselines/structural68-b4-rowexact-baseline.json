@@ -1,0 +1,66 @@
+{
+  "schema": "deltafin.frozen-baseline.v1",
+  "name": "structural68-b4-row-exact-throughput",
+  "classification": "approximate_structure_exact_within_profile_fixed_batch_throughput",
+  "baseline_eligible": true,
+  "runtime": {
+    "physical_blocks": 93,
+    "active_blocks": 68,
+    "skipped_blocks": [13, 14, 15, 16, 25, 26, 27, 28, 29, 30, 31, 32, 37, 38, 39, 40, 41, 42, 43, 49, 50, 51, 52, 61, 73],
+    "routed_experts": 896,
+    "shared_experts": 2,
+    "top_k": 16,
+    "activation_dtype": "fp32",
+    "accumulation_dtype": "fp32",
+    "batch_size": 4,
+    "fixed_equal_length": true,
+    "ragged": false,
+    "max_new": 8,
+    "warmup_decode": 2,
+    "row_exact_batched": true,
+    "prefill_grouped": true,
+    "prefill_group_size": 4,
+    "prefill_slots": 4
+  },
+  "confirmation": {
+    "evidence": [
+      "bench-results/b4-row-exact-batched-max8-20260804-r1/summary.json",
+      "bench-results/b4-row-exact-batched-max8-rotate0-20260805-r1/summary.json",
+      "bench-results/b4-row-exact-batched-max8-rotate1-20260805-r1/summary.json"
+    ],
+    "aggregate_steady_tps": [0.21416402126668427, 0.19397659037685566, 0.19187581596841471],
+    "aggregate_steady_tps_median": 0.19397659037685566,
+    "aggregate_steady_tps_range": [0.19187581596841471, 0.21416402126668427],
+    "per_request_steady_tps_median": 0.048494147594213916,
+    "prefill_seconds_median": 98.192873508,
+    "wall_seconds_median": 241.391699408,
+    "steady_physical_bytes_median": 492379000832,
+    "steady_physical_gb_per_emitted_token_median": 24.6189500416,
+    "cgroup_peak_bytes_range": [33715462144, 82784894976],
+    "process_swap_bytes": 0,
+    "cgroup_swap_bytes": 0,
+    "exact_output_match_all_runs": true,
+    "cuda_active_all_runs": true,
+    "cuda_fallbacks": 0,
+    "cache_batch_state_valid_all_runs": true,
+    "six_domain_oracle_coverage": "6/6 independent B1 oracles matched by B4 duplicate runs",
+    "row_rotation_coverage": "encryption prompt exact in rows 0,1,2,3"
+  },
+  "comparison_to_b1": {
+    "aggregate_tps_ratio": 2.0349,
+    "aggregate_tps_gain_pct": 103.49,
+    "per_request_tps_ratio": 0.508724,
+    "per_request_tps_change_pct": -49.1276,
+    "steady_physical_bytes_per_emitted_token_reduction_pct": 57.9328,
+    "prefill_time_ratio": 1.79981
+  },
+  "oracle": "tools/oracles/prune68_b4_chat.json",
+  "runner": "tools/run_prune_68_b4_discovery.sh",
+  "limitations": [
+    "Approximate relative to full93 because 25 transformer blocks are skipped.",
+    "Exact only relative to the frozen structural68 independent greedy oracle.",
+    "Fixed equal-length batch; ragged rows and early EOS fail closed.",
+    "Per-request latency is worse than B1; use only as aggregate throughput profile."
+  ],
+  "rollback": "Unset K3_B4_ROW_EXACT_BATCHED and use structural68 B1 for single-request latency."
+}

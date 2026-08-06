@@ -1,0 +1,9 @@
+Kimi-K3 Inference Optimization on DGX Spark
+
+This project is licensed under the Apache License, Version 2.0.
+
+This product includes material derived from Deltafin by GAVAMEDIA Corporation.
+The original copyright and permission notice is preserved in
+overlays/LICENSE.deltafin. Its inherited model and dependency boundaries are
+preserved in overlays/docs/THIRD_PARTY_NOTICES.md and documented in
+THIRD_PARTY_NOTICES.md.

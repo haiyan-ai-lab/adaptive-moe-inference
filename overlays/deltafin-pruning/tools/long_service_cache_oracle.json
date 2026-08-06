@@ -1,0 +1,38 @@
+{
+  "schema": "deltafin.long-service-cache-manifest.v1",
+  "name": "raw-france-repeat5-c0-exact",
+  "repetitions": 5,
+  "request": {
+    "endpoint": "/v1/completions",
+    "body": {
+      "prompt": "The capital of France is",
+      "max_tokens": 17,
+      "stream": true,
+      "temperature": 0
+    }
+  },
+  "oracle": {
+    "input_token_ids": [1008, 10484, 318, 15383, 387],
+    "completion_token_ids": [
+      17374,
+      13,
+      646,
+      606,
+      142957,
+      37092,
+      387,
+      7081,
+      306,
+      17374,
+      13,
+      646,
+      14715,
+      91527,
+      16575,
+      387,
+      1280
+    ],
+    "completion_text": " Paris. The Eiffel Tower is located in Paris. The Louvre Museum is also",
+    "finish_reason": "length"
+  }
+}

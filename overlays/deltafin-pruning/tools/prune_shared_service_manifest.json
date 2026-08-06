@@ -1,0 +1,78 @@
+{
+  "schema": "deltafin.prune-shared-service-manifest.v1",
+  "name": "a68-k16-shared-resident-four-request-v1",
+  "requests": [
+    {
+      "phase": "cold",
+      "endpoint": "/v1/chat/completions",
+      "body": {
+        "messages": [{"role": "user", "content": "用不超过20个中文字符回答：什么是双因素认证？"}],
+        "max_tokens": 10,
+        "stream": true,
+        "temperature": 0,
+        "thinking": false
+      },
+      "oracle": {
+        "input_token_ids": [163587, 2778, 6244, 878, 2482, 1, 163589, 557, 20181, 577, 104650, 8662, 4841, 9481, 2648, 15064, 2378, 5979, 13615, 864, 163588, 2778, 163589, 163586, 163587, 2778, 6244, 878, 69702, 1, 163589, 163587, 12092, 163589],
+        "completion_token_ids": [2378, 5979, 13615, 3292, 17, 13478, 3268, 5800, 2601, 16468],
+        "completion_text": "双因素认证（2FA）是一种安全验证",
+        "finish_reason": "length"
+      },
+      "fresh_child_baseline": {"decode_tps": 0.09459726951789177, "e2e_output_tps": 0.0495372, "physical_read_bytes_per_token": 79851385651.2, "preload_wait_seconds": 27.654390811920166}
+    },
+    {
+      "phase": "same",
+      "endpoint": "/v1/chat/completions",
+      "body": {
+        "messages": [{"role": "user", "content": "用不超过20个中文字符回答：什么是双因素认证？"}],
+        "max_tokens": 10,
+        "stream": true,
+        "temperature": 0,
+        "thinking": false
+      },
+      "oracle": {
+        "input_token_ids": [163587, 2778, 6244, 878, 2482, 1, 163589, 557, 20181, 577, 104650, 8662, 4841, 9481, 2648, 15064, 2378, 5979, 13615, 864, 163588, 2778, 163589, 163586, 163587, 2778, 6244, 878, 69702, 1, 163589, 163587, 12092, 163589],
+        "completion_token_ids": [2378, 5979, 13615, 3292, 17, 13478, 3268, 5800, 2601, 16468],
+        "completion_text": "双因素认证（2FA）是一种安全验证",
+        "finish_reason": "length"
+      },
+      "fresh_child_baseline": {"decode_tps": 0.09459726951789177, "e2e_output_tps": 0.0495372, "physical_read_bytes_per_token": 79851385651.2, "preload_wait_seconds": 27.654390811920166}
+    },
+    {
+      "phase": "cross-domain",
+      "endpoint": "/v1/chat/completions",
+      "body": {
+        "messages": [{"role": "user", "content": "In ten words: How does randomization reduce confounding in trials?"}],
+        "max_tokens": 10,
+        "stream": true,
+        "temperature": 0,
+        "thinking": false
+      },
+      "oracle": {
+        "input_token_ids": [163587, 2778, 6244, 878, 2482, 1, 163589, 767, 8723, 7030, 25, 3653, 2354, 8967, 2919, 9635, 3809, 27788, 306, 30271, 30, 163588, 2778, 163589, 163586, 163587, 2778, 6244, 878, 69702, 1, 163589, 163587, 12092, 163589],
+        "completion_token_ids": [20044, 2919, 30371, 3809, 27788, 673, 54032, 5624, 316, 16053],
+        "completion_text": "Randomization reduces confounding by balancing known and unknown",
+        "finish_reason": "length"
+      },
+      "fresh_child_baseline": {"decode_tps": 0.09663176590220893, "e2e_output_tps": 0.0468764, "physical_read_bytes_per_token": 77185304985.6, "preload_wait_seconds": 28.49699854850769}
+    },
+    {
+      "phase": "return",
+      "endpoint": "/v1/chat/completions",
+      "body": {
+        "messages": [{"role": "user", "content": "用不超过20个中文字符回答：什么是双因素认证？"}],
+        "max_tokens": 10,
+        "stream": true,
+        "temperature": 0,
+        "thinking": false
+      },
+      "oracle": {
+        "input_token_ids": [163587, 2778, 6244, 878, 2482, 1, 163589, 557, 20181, 577, 104650, 8662, 4841, 9481, 2648, 15064, 2378, 5979, 13615, 864, 163588, 2778, 163589, 163586, 163587, 2778, 6244, 878, 69702, 1, 163589, 163587, 12092, 163589],
+        "completion_token_ids": [2378, 5979, 13615, 3292, 17, 13478, 3268, 5800, 2601, 16468],
+        "completion_text": "双因素认证（2FA）是一种安全验证",
+        "finish_reason": "length"
+      },
+      "fresh_child_baseline": {"decode_tps": 0.09459726951789177, "e2e_output_tps": 0.0495372, "physical_read_bytes_per_token": 79851385651.2, "preload_wait_seconds": 27.654390811920166}
+    }
+  ]
+}

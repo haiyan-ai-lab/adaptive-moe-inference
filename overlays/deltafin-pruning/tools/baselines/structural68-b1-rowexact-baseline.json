@@ -1,0 +1,46 @@
+{
+  "schema": "deltafin.frozen-baseline.v1",
+  "name": "structural68-b1-row-exact-reference",
+  "classification": "approximate_structure_exact_within_profile_single_stream",
+  "baseline_eligible": true,
+  "runtime": {
+    "physical_blocks": 93,
+    "active_blocks": 68,
+    "skipped_blocks": [13, 14, 15, 16, 25, 26, 27, 28, 29, 30, 31, 32, 37, 38, 39, 40, 41, 42, 43, 49, 50, 51, 52, 61, 73],
+    "routed_experts": 896,
+    "shared_experts": 2,
+    "top_k": 16,
+    "activation_dtype": "fp32",
+    "accumulation_dtype": "fp32",
+    "batch_size": 1,
+    "max_new": 8,
+    "warmup_decode": 2,
+    "prefill_grouped": true,
+    "prefill_group_size": 4,
+    "prefill_slots": 4
+  },
+  "confirmation": {
+    "evidence": [
+      "bench-results/structural68-b1-max8-20260805-r1/summary.json",
+      "bench-results/structural68-b1-max8-20260805-r2/summary.json",
+      "bench-results/structural68-b1-max8-20260805-r3/summary.json"
+    ],
+    "aggregate_steady_tps": [0.09549210952970318, 0.09532505003334385, 0.09499088061908018],
+    "aggregate_steady_tps_median": 0.09532505003334385,
+    "aggregate_steady_tps_range": [0.09499088061908018, 0.09549210952970318],
+    "prefill_seconds_median": 54.557488363,
+    "wall_seconds_median": 128.197818436,
+    "steady_physical_bytes_median": 292614500352,
+    "steady_physical_gb_per_emitted_token_median": 58.5229000704,
+    "cgroup_peak_bytes_range": [22870491136, 31927275520],
+    "process_swap_bytes": 0,
+    "cgroup_swap_bytes": 0,
+    "exact_output_match_all_runs": true,
+    "cuda_active_all_runs": true,
+    "cuda_fallbacks": 0,
+    "cache_batch_state_valid_all_runs": true
+  },
+  "oracle": "tools/oracles/prune68_b4_chat.json",
+  "runner": "tools/run_prune_68_b4_discovery.sh",
+  "rollback": "Unset K3_PRUNE_MODE/K3_PRUNE_LAYER_MASK and use the full93 exact single-stream baseline."
+}

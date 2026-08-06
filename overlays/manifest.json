@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "captured_at": "2026-08-05T14:53:25+08:00",
+  "release_updated_at": "2026-08-06T20:54:53+08:00",
+  "project_license": "Apache-2.0",
+  "upstream": {
+    "url": "https://github.com/gavamedia/deltafin.git",
+    "license_form": "MIT license with flash-linear-attention and Kimi K3 notices",
+    "base_license_commit": "905d8ed145776a75e08344094dc5ed819dca775f",
+    "base_license_sha256": "c80ce622e2c1e08fe7183cc01d73bcecf7c391cbdb7a7cbffa703440168d3be0",
+    "preserved_license_file": "LICENSE.deltafin",
+    "public_provenance_notice_file": "docs/THIRD_PARTY_NOTICES.md"
+  },
+  "overlays": {
+    "deltafin-exact": {
+      "base_commit": "905d8ed145776a75e08344094dc5ed819dca775f",
+      "source_snapshot_commit": "0519f636b641ed9d14b602a2ef5e423360812313",
+      "source_branch": "codex/cuda-moe-gb10",
+      "working_tree_modified_files_at_capture": 7,
+      "working_tree_untracked_files_at_capture": 14,
+      "raw_working_tree_patch_sha256": "28bb6ac52f19e54fee85ccde3dc80cb33b1e03ed9be1846c06456ec021f57347",
+      "raw_file_manifest_sha256": "d342394a464ab334db18871934967a0a0a58631744cb8cf2a24551acdd678336",
+      "overlay_files": 184,
+      "overlay_bytes": 2976533,
+      "deleted_paths": [],
+      "sanitized_overlay_tree_sha256": "19919a7deb14572355c453793c5fa1521de7526567b90ebed827c8987f52762e",
+      "sanitized_target_files": 302,
+      "sanitized_target_tree_sha256": "c0f19bd6c01873c2c39812ef752cee993be8415a0570bab1a51d4f9f4bfe50e0"
+    },
+    "deltafin-pruning": {
+      "base_commit": "905d8ed145776a75e08344094dc5ed819dca775f",
+      "source_snapshot_commit": "c7a020cff09024ee590a53a5ab9698377cb77fd0",
+      "source_branch": "codex/k3-pruning-poc",
+      "working_tree_modified_files_at_capture": 18,
+      "working_tree_untracked_files_at_capture": 49,
+      "raw_working_tree_patch_sha256": "3d8e577289899beb25bdf27196167d50bb9b56a5ba6f86dd2b236a2e5f506100",
+      "raw_file_manifest_sha256": "00d2a3fbde10ef8ff1c18573775ac9e110e0213cc00c56781eb86c1e2e0f5bcc",
+      "overlay_files": 290,
+      "overlay_bytes": 3415194,
+      "deleted_paths": [],
+      "sanitized_overlay_tree_sha256": "82fc0fd94b6f1af2717a985a44eca1565ec18d869eb54b6b2c66feb41874e64e",
+      "sanitized_target_files": 406,
+      "sanitized_target_tree_sha256": "35df9b6ece4bd93ea1702f6def3bb661c23201fc8f20aac73c503902800fb466"
+    }
+  },
+  "tree_hash_algorithm": "SHA-256 over sorted path NUL normalized-mode NUL binary-file-SHA256 tuples",
+  "source_content_verified_against_remote": true,
+  "public_reconstruction_verified": true,
+  "public_transformations": [
+    "replace user-specific Python paths with DELTAFIN_PYTHON or python3",
+    "replace absolute benchmark source paths with repository-relative paths",
+    "remove private report-copy paths while retaining report title and checked pages",
+    "replace deployment-specific protected process names with environment-supplied patterns or markers",
+    "make protected-process and desktop-client guard tests portable across Linux and macOS",
+    "replace links to excluded raw benchmark directories with explicit handoff-candidate status text",
+    "replace imported README relative links with pinned 905d8ed upstream links",
+    "clarify /proc read_bytes labels as process-read proxies in public summaries",
+    "normalize trailing blank lines in two imported Markdown summaries"
+  ],
+  "excluded": [
+    "model weights and expert files",
+    "virtual environments",
+    "raw benchmark result directories",
+    "private service, network and account information",
+    "unrelated root-repository applications"
+  ]
+}

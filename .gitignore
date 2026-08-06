@@ -1,0 +1,38 @@
+# macOS
+.DS_Store
+
+# Local credentials and machine-specific state
+.env
+.env.*
+!.env.example
+.local/
+.claude/
+fan-spark-headscale/
+
+# Internal task-bus material
+tmp/
+
+# Local reference artifact; provenance must be cleared before publication
+k3_tech_report.pdf
+
+# Python and common development artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# Secrets and private keys
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+credentials/

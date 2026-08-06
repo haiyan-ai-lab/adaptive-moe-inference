@@ -1,0 +1,1 @@
+Answer in one sentence using at most 20 words: What guarantee does a Python context manager provide?

@@ -1,0 +1,119 @@
+{
+  "schema": "deltafin.multi-prompt-spec-manifest.v1",
+  "campaign_id": "k3-exact-multi-prompt-spec-v1",
+  "suite_kind": "performance_exact_raw_continuation",
+  "semantic_quality_valid": false,
+  "quality_validity_note": "Raw continuation prompts prove CUDA exact token/text parity only. They are not a chat/instruction quality suite and must not support pruning or quality conclusions.",
+  "max_new": 17,
+  "warmup_steps": 2,
+  "repetitions": 3,
+  "exact_environment": {
+    "K3_CUDA_EXPERT_CACHE": 0
+  },
+  "prompts": [
+    {
+      "prompt_id": "zh-daily",
+      "category": "zh_daily",
+      "prompt": "请用两句话说明每天保持规律睡眠的重要性。",
+      "chat": false,
+      "oracle": {
+        "status": "collected",
+        "input_token_ids": [2066, 557, 147911, 5787, 3905, 4377, 10568, 11705, 26205, 292],
+        "completion_token_ids": [4170, 220, 17, 13, 220, 2066, 557, 147911, 5787, 3905, 4377, 10568, 11705, 26205, 292, 4170, 220],
+        "completion_text": "  \n 2. 请用两句话说明每天保持规律睡眠的重要性。  \n ",
+        "source": {
+          "path": "../bench-results/cuda-multi-prompt-oracles-dense-c0-20260803-r1/zh-daily/run-001-t1-oracle/result.json",
+          "sha256": "sha256:c2b6314158f24ee90038a45f194600bef83b2c9b49e04e30bd110e7406ee58e7"
+        }
+      }
+    },
+    {
+      "prompt_id": "en-daily",
+      "category": "en_daily",
+      "prompt": "The capital of France is",
+      "chat": false,
+      "oracle": {
+        "status": "collected",
+        "input_token_ids": [
+          1008,
+          10484,
+          318,
+          15383,
+          387
+        ],
+        "completion_token_ids": [
+          17374,
+          13,
+          646,
+          606,
+          142957,
+          37092,
+          387,
+          7081,
+          306,
+          17374,
+          13,
+          646,
+          14715,
+          91527,
+          16575,
+          387,
+          1280
+        ],
+        "completion_text": " Paris. The Eiffel Tower is located in Paris. The Louvre Museum is also",
+        "source": {
+          "path": "../bench-results/cuda-multi-prompt-oracles-dense-c0-20260803-r1/en-daily/run-001-t1-oracle/result.json",
+          "sha256": "sha256:238578483d6a7318de0a0728edc615a63216af64336487f2e9f447227fb96a5c"
+        }
+      }
+    },
+    {
+      "prompt_id": "code",
+      "category": "code",
+      "prompt": "Write a Python function named fibonacci that returns the nth Fibonacci number.",
+      "chat": false,
+      "oracle": {
+        "status": "collected",
+        "input_token_ids": [9570, 261, 17763, 1527, 10513, 21490, 96445, 473, 6844, 276, 94902, 56854, 96445, 2343, 13],
+        "completion_token_ids": [646, 56854, 96445, 13604, 12307, 472, 220, 15, 316, 220, 16, 11, 316, 2458, 24683, 2343, 387],
+        "completion_text": " The Fibonacci sequence starts with 0 and 1, and each subsequent number is",
+        "source": {
+          "path": "../bench-results/cuda-multi-prompt-oracles-dense-c0-20260803-r1/code/run-001-t1-oracle/result.json",
+          "sha256": "sha256:c05e4b28e893de7dfe6e76e3c89983c7ae33a27ace04e3c4f592fbb5570738b9"
+        }
+      }
+    },
+    {
+      "prompt_id": "math",
+      "category": "math",
+      "prompt": "Solve step by step: If 3x + 7 = 31, then x =",
+      "chat": false,
+      "oracle": {
+        "status": "collected",
+        "input_token_ids": [91351, 5367, 673, 5367, 25, 1892, 220, 18, 87, 715, 220, 22, 327, 220, 3562, 11, 1780, 1288, 327],
+        "completion_token_ids": [2487, 382, 1877, 17392, 395, 1288, 11, 645, 1362, 308, 45359, 1288, 418, 1101, 4594, 318, 276],
+        "completion_text": " ?\n\nTo solve for x, we need to isolate x on one side of the",
+        "source": {
+          "path": "../bench-results/cuda-multi-prompt-oracles-dense-c0-20260803-r1/math/run-001-t1-oracle/result.json",
+          "sha256": "sha256:954102715b52c9ca6b4eebedcafd886fca10886903c5d862abcaa152e0a7c50d"
+        }
+      }
+    },
+    {
+      "prompt_id": "research",
+      "category": "research",
+      "prompt": "Briefly explain how randomized controlled trials reduce confounding in scientific research.",
+      "chat": false,
+      "oracle": {
+        "status": "collected",
+        "input_token_ids": [142868, 419, 15678, 1632, 90709, 21044, 30271, 9635, 3809, 27788, 306, 17960, 4401, 13],
+        "completion_token_ids": [347, 17, 21056, 1543, 4675, 220, 17, 20996, 382, 4675, 220, 18, 20996, 382, 4675, 220, 19],
+        "completion_text": " (2 marks)\n\n--- 2 ---\n\n--- 3 ---\n\n--- 4",
+        "source": {
+          "path": "../bench-results/cuda-multi-prompt-oracles-dense-c0-20260803-r1/research/run-001-t1-oracle/result.json",
+          "sha256": "sha256:9f6604c5941dea9a4d5dd3b2483ea1448e2e8d09b0f9d4e4e1aa51ac464bca03"
+        }
+      }
+    }
+  ]
+}

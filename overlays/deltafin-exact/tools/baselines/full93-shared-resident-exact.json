@@ -1,0 +1,86 @@
+{
+  "schema": "deltafin.full93-shared-resident-baseline.v1",
+  "status": "promoted_exact_component",
+  "frozen_at_utc": "2026-08-05T02:17:00Z",
+  "scope": {
+    "runtime_blocks": 93,
+    "moe_layers": 92,
+    "routed_experts": 896,
+    "shared_experts": 2,
+    "top_k": 16,
+    "activation_and_accumulation": "fp32",
+    "approximate": false,
+    "quality_scope": "fixed six-token oracle; final six-domain suite remains required for combined release"
+  },
+  "environment": {
+    "DELTAFIN_MEMORY_MAX_GIB": "100",
+    "K3_INT8_SHARED_EXPERTS": "1",
+    "K3_INT8_SHARED_OVERLAP": "0",
+    "K3_SHARED_RESIDENT_GB": "12",
+    "K3_PREWARM_SHARED_RESIDENT": "1",
+    "K3_SHARED_RESIDENT_PREWARM_NOCACHE": "1",
+    "K3_REQUIRE_SHARED_RESIDENT_BYTES": "12158672896",
+    "K3_REQUIRE_SHARED_RESIDENT_ENTRIES": "552",
+    "K3_REQUIRE_SHARED_RESIDENT_LAYERS": "92",
+    "K3_CUDA_EXPERT_CACHE": "368",
+    "K3_CUDA_PREFILL_GROUPED": "1",
+    "K3_CUDA_PREFILL_GROUP_SIZE": "4",
+    "K3_CUDA_PREFILL_SLOTS": "4",
+    "K3_CUDA_PREFILL_COMPLETION_ORDER": "0",
+    "K3_CUDA_INT8_DEQUANT": "on",
+    "K3_INT8_LM_HEAD": "1",
+    "K3_INT8_LM_HEAD_MAX_T": "1",
+    "K3_MOE": "cuda",
+    "K3_APPROX": "0",
+    "K3_REQUIRE_EXACT_FULL_MOE": "1"
+  },
+  "oracle": {
+    "prompt": "The capital of France is",
+    "max_new": 6,
+    "token_ids": [17374, 13, 646, 606, 142957, 37092],
+    "text": " Paris. The Eiffel Tower"
+  },
+  "confirmation": {
+    "campaign": "bench-results/full93-shared-resident-confirm-20260805-r2",
+    "runs_valid": 6,
+    "runs_invalid": 0,
+    "pairs": 3,
+    "all_tps_pairs_beneficial": true,
+    "sequential_steady_tps": [0.07112247454295417, 0.07239841445893085, 0.07287653196330382],
+    "resident_steady_tps": [0.07849611346735698, 0.07842443021752618, 0.08036449207154868],
+    "paired_tps_ratios": [1.10367523, 1.08323408, 1.10274858],
+    "paired_tps_ratio_median": 1.10274858,
+    "paired_physical_read_per_token_ratio_median": 0.8268734,
+    "paired_preload_wait_ratio_median": 0.63847,
+    "resident_physical_read_bytes_per_token_median": 55759713621.333336,
+    "sequential_physical_read_bytes_per_token_median": 67358202538.666664,
+    "resident_process_hwm_bytes_median": 18341711872,
+    "cuda_cache_capacity": 368,
+    "shared_resident_bytes": 12158672896,
+    "shared_resident_entries": 552,
+    "shared_resident_layers": 92,
+    "process_swap_bytes_max": 0,
+    "cgroup_swap_bytes_max": 0,
+    "cuda_fallbacks": 0
+  },
+  "benchmark_isolation": {
+    "method": "scoped POSIX_FADV_DONTNEED over flat expert files before each child",
+    "reason": "prevents preceding cells from filling page cache and clamping CUDA cache capacity",
+    "production_requirement": false,
+    "production_gate": "runtime must still prove shared residency complete and CUDA expert cache capacity equals 368"
+  },
+  "rejected_combination": {
+    "K3_INT8_SHARED_OVERLAP": "1",
+    "reason": "overlap-only was approximately neutral and resident+overlap was slower than resident-only",
+    "evidence": "bench-results/full93-shared-factorial-20260805-r2"
+  },
+  "rollback": {
+    "K3_INT8_SHARED_OVERLAP": "0",
+    "K3_SHARED_RESIDENT_GB": "0",
+    "K3_PREWARM_SHARED_RESIDENT": "0",
+    "K3_SHARED_RESIDENT_PREWARM_NOCACHE": "0",
+    "K3_REQUIRE_SHARED_RESIDENT_BYTES": "0",
+    "K3_REQUIRE_SHARED_RESIDENT_ENTRIES": "0",
+    "K3_REQUIRE_SHARED_RESIDENT_LAYERS": "0"
+  }
+}

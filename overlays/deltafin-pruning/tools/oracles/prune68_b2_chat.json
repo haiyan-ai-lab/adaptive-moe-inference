@@ -1,0 +1,22 @@
+{
+  "schema": "deltafin.prune68-fixed-batch-oracles.v1",
+  "profile": "structural68",
+  "chat": true,
+  "chat_thinking": false,
+  "sources": [
+    "bench-results/prune-layeraware2-a68-science-gate-20260803",
+    "bench-results/prune-layeraware2-a68-zh-gate-20260803"
+  ],
+  "prompts": [
+    {
+      "prompt": "In ten words: How does randomization reduce confounding in trials?",
+      "input_token_ids": [163587, 2778, 6244, 878, 2482, 1, 163589, 767, 8723, 7030, 25, 3653, 2354, 8967, 2919, 9635, 3809, 27788, 306, 30271, 30, 163588, 2778, 163589, 163586, 163587, 2778, 6244, 878, 69702, 1, 163589, 163587, 12092, 163589],
+      "completion_token_ids": [20044, 2919, 30371, 3809, 27788, 673, 54032, 5624, 316, 16053]
+    },
+    {
+      "prompt": "用不超过20个中文字符回答：双因素认证为什么更安全？",
+      "input_token_ids": [163587, 2778, 6244, 878, 2482, 1, 163589, 557, 20181, 577, 104650, 8662, 4841, 9481, 2648, 2378, 5979, 13615, 3975, 63182, 864, 163588, 2778, 163589, 163586, 163587, 2778, 6244, 878, 69702, 1, 163589, 163587, 12092, 163589],
+      "completion_token_ids": [2378, 5979, 13615, 63182, 378, 28097, 2744, 91253, 3584, 34033]
+    }
+  ]
+}

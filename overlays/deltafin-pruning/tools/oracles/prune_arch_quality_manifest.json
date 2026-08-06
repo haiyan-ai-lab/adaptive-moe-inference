@@ -1,0 +1,77 @@
+{
+  "schema": "deltafin.prune_arch_quality_manifest.v2",
+  "accepted_final_profiles": ["full93", "structural68", "mla64_v1", "chat64_v1", "mla64_earlyguard_v2"],
+  "paused_profiles": ["mla56_v1"],
+  "prompt": "请用两句话、不超过80字回答：为什么随机对照试验能减少混杂，却不能自动保证研究结论适用于所有人群？",
+  "max_new": 64,
+  "checkpoints": [16, 32, 50, 64],
+  "evaluation_priority": [
+    "factual_correctness",
+    "concept_coverage",
+    "causal_chain",
+    "useful_information_gain",
+    "information_value_per_token",
+    "avoidable_token_cost",
+    "instruction_following"
+  ],
+  "acceptance": {
+    "internal_validity": "Random allocation tends to balance known and unknown confounders across groups, strengthening causal identification.",
+    "external_validity": "Selection, eligibility criteria, population composition, setting or implementation differences can limit generalizability.",
+    "information_efficiency": "Do not reward brevity alone or penalize useful detail. Judge whether added tokens contribute mechanisms, scope, caveats or clarity; penalize only avoidable repetition, meta reasoning, prompt restatement and irrelevant expansion."
+  },
+  "architecture": {
+    "runtime_layers": 93,
+    "gated_mla_layers": [3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55, 59, 63, 67, 71, 75, 79, 83, 87, 91, 92],
+    "attnres_block_starts": [0, 12, 24, 36, 48, 60, 72, 84],
+    "attnres_block_ends": [11, 23, 35, 47, 59, 71, 83, 92]
+  },
+  "profiles": {
+    "full93": {
+      "classification": "exact",
+      "active_layers": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92],
+      "skipped_layers": []
+    },
+    "structural68": {
+      "classification": "approximate",
+      "active_layers": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 18, 19, 20, 21, 22, 23, 24, 33, 34, 35, 36, 44, 45, 46, 47, 48, 53, 54, 55, 56, 57, 58, 59, 60, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92],
+      "skipped_layers": [13, 14, 15, 16, 25, 26, 27, 28, 29, 30, 31, 32, 37, 38, 39, 40, 41, 42, 43, 49, 50, 51, 52, 61, 73]
+    },
+    "mla64_v1": {
+      "classification": "approximate",
+      "architecture_contract": "MLA_COMPLETE_V1",
+      "active_layers": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 15, 17, 18, 19, 20, 21, 23, 24, 27, 31, 34, 35, 36, 39, 43, 44, 45, 46, 47, 48, 51, 54, 55, 56, 57, 58, 59, 60, 62, 63, 66, 67, 70, 71, 72, 74, 75, 76, 77, 78, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92],
+      "skipped_layers": [9, 10, 13, 14, 16, 22, 25, 26, 28, 29, 30, 32, 33, 37, 38, 40, 41, 42, 49, 50, 52, 53, 61, 64, 65, 68, 69, 73, 80],
+      "restored_mla_from_68": [15, 27, 31, 39, 43, 51],
+      "additional_kda_skips_from_mla_complete_seed": [9, 10, 22, 33, 53, 64, 65, 68, 69, 80],
+      "selection_evidence": "Layers 33 and 53 passed the independent 66-layer three-domain gate; 9 and 64 occur in the passing uniform-84 mask; remaining additions are the lowest relative hidden-delta internal KDA candidates after protected boundaries. No single-layer semantic causality is claimed."
+    },
+    "chat64_v1": {
+      "classification": "approximate",
+      "architecture_contract": "CHAT_STABLE_V1",
+      "parent_profile": "structural68",
+      "active_layers": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 18, 19, 20, 21, 22, 23, 24, 34, 35, 36, 44, 45, 46, 47, 48, 54, 55, 56, 57, 58, 59, 60, 62, 63, 64, 65, 66, 67, 68, 70, 71, 72, 74, 75, 76, 77, 78, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92],
+      "skipped_layers": [13, 14, 15, 16, 25, 26, 27, 28, 29, 30, 31, 32, 33, 37, 38, 39, 40, 41, 42, 43, 49, 50, 51, 52, 53, 61, 69, 73, 80],
+      "additional_kda_skips_from_68": [33, 53, 69, 80],
+      "selection_evidence": "Closest 64-layer child of structural68. Layers 33 and 53 passed the 66-layer three-domain gate; 69 and 80 are low relative-delta internal KDA candidates in separate late blocks."
+    },
+    "mla64_earlyguard_v2": {
+      "classification": "approximate",
+      "architecture_contract": "MLA_COMPLETE_EARLYGUARD_V2",
+      "parent_profile": "mla64_v1",
+      "active_layers": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 17, 18, 19, 20, 21, 23, 24, 27, 31, 34, 35, 36, 39, 43, 44, 45, 46, 47, 48, 51, 54, 55, 56, 57, 58, 59, 60, 62, 63, 67, 70, 71, 72, 74, 75, 76, 78, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92],
+      "skipped_layers": [13, 14, 16, 22, 25, 26, 28, 29, 30, 32, 33, 37, 38, 40, 41, 42, 49, 50, 52, 53, 61, 64, 65, 66, 68, 69, 73, 77, 80],
+      "restored_kda_from_mla64_v1": [9, 10],
+      "replacement_kda_skips": [66, 77],
+      "selection_evidence": "Preserves all 24 MLA layers and the complete first AttnRes block 0-11, replacing mla64_v1 skips 9 and 10 with late KDA skips 66 and 77."
+    },
+    "mla56_v1": {
+      "classification": "approximate",
+      "architecture_contract": "MLA_COMPLETE_V1",
+      "status": "PAUSED_UNTIL_64_PARENT_SELECTION",
+      "active_layers": [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 15, 19, 23, 24, 27, 31, 34, 35, 36, 39, 43, 44, 45, 46, 47, 48, 51, 54, 55, 56, 57, 58, 59, 60, 62, 63, 67, 71, 72, 74, 75, 76, 78, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92],
+      "skipped_layers": [8, 9, 10, 13, 14, 16, 17, 18, 20, 21, 22, 25, 26, 28, 29, 30, 32, 33, 37, 38, 40, 41, 42, 49, 50, 52, 53, 61, 64, 65, 66, 68, 69, 70, 73, 77, 80],
+      "additional_kda_skips_from_64": [8, 17, 18, 20, 21, 66, 70, 77],
+      "selection_evidence": "Nested in mla64_v1; layer 18 occurs in the passing uniform-84 mask and the rest are the next-lowest relative hidden-delta internal KDA candidates after all MLA and AttnRes boundaries are protected."
+    }
+  }
+}

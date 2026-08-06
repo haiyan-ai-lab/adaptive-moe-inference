@@ -1,0 +1,36 @@
+{
+  "schema": "deltafin.cutlass_sm121a_kat_contract.v1",
+  "stage": "executable_build_only",
+  "gpu_execution_permitted": false,
+  "runtime_execution_gate": ["--run-gpu-kat", "--accept-approximate"],
+  "architecture": "sm_121a",
+  "cutlass_commit": "db1c288993354c88e551c40c19a8fb93a774a241",
+  "provenance_example": "examples/79_blackwell_geforce_gemm/79a_blackwell_geforce_nvfp4_bf16_gemm.cu",
+  "operator": {
+    "a": "NVFP4 E2M1 with CUTLASS scale-factor layout",
+    "b": "NVFP4 E2M1 with CUTLASS scale-factor layout",
+    "accumulator": "FP32",
+    "output": "BF16",
+    "tile": [128, 128, 128],
+    "cluster": [1, 1, 1]
+  },
+  "future_runtime_kat": {
+    "required_before_any_benchmark": true,
+    "default_shape": [128, 128, 128],
+    "default_warmups": 3,
+    "default_iterations": 20,
+    "cases": [
+      "architecture probe magic must equal 0x121a4502",
+      "enumerate all E2M1 nibble encodings in both operands",
+      "cover zero, unit, minimum, maximum, and alternating scale-factor bytes",
+      "compare CUTLASS output against an independent FP32 host reference",
+      "repeat identical inputs and require deterministic output bytes",
+      "record CUDA status, selected kernel, actual device capability, and fallback count"
+    ]
+  },
+  "deltafin_integration": {
+    "enabled": false,
+    "exact_safe": false,
+    "reason": "Kimi K3 currently has FP32 activations and MXFP4 UE8M0-per-32 weights; this NVFP4 block-scaled Tensor Core scaffold changes activation format and reduction order."
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "lock_kind": "measured-reference",
+  "captured_at": "2026-08-06T21:14:16+08:00",
+  "profiles": [
+    "full93",
+    "structural68-rowexact-b4"
+  ],
+  "source": {
+    "model": {
+      "repository": "moonshotai/Kimi-K3",
+      "revision": "c5d1dd4c428bd1ce8b88c5044f3b6ccde9e3b721",
+      "safetensors_shards": 96
+    },
+    "deltafin_base_commit": "905d8ed145776a75e08344094dc5ed819dca775f",
+    "overlays_manifest_sha256": "363522eda617a88b124f9c834c11ef3a676cbe6aaf2367f0adcc0f2a40c66933",
+    "reconstructed_target_tree_sha256": {
+      "deltafin-exact": "c0f19bd6c01873c2c39812ef752cee993be8415a0570bab1a51d4f9f4bfe50e0",
+      "deltafin-pruning": "35df9b6ece4bd93ea1702f6def3bb661c23201fc8f20aac73c503902800fb466"
+    }
+  },
+  "environment": {
+    "platform": {
+      "os_id": "ubuntu",
+      "os_version_id": "24.04",
+      "os_pretty_name": "Ubuntu 24.04.4 LTS",
+      "kernel_release": "6.17.0-1029-nvidia",
+      "architecture": "aarch64",
+      "memory_total_kib": 127600524,
+      "cgroup_version": 2
+    },
+    "gpu": {
+      "count": 1,
+      "name": "NVIDIA GB10",
+      "compute_capability": "12.1",
+      "driver_version": "580.173.02"
+    },
+    "cuda": {
+      "driver_api_max": "13.0",
+      "nvcc_release": "13.0",
+      "nvcc_version": "13.0.88",
+      "torch_compiled_version": "13.0",
+      "cudart_api_version": "13.0"
+    },
+    "python": {
+      "implementation": "CPython",
+      "version": "3.12.3",
+      "soabi": "cpython-312-aarch64-linux-gnu",
+      "pip_version": "26.1.2"
+    },
+    "pytorch": {
+      "runtime_version": "2.11.0+cu130",
+      "distribution_version": "2.11.0",
+      "git_version": "70d99e998b4955e0049d13a98d77ae1b14db1f45",
+      "cuda_available": true,
+      "cudnn_version": "9.19.0",
+      "cxx11_abi": true
+    },
+    "toolchain": {
+      "gcc_version": "13.3.0",
+      "gxx_version": "13.3.0",
+      "glibc_version": "2.39"
+    },
+    "system_packages": {
+      "cuda-toolkit-13-0": "13.0.3-1",
+      "cuda-nvcc-13-0": "13.0.88-1",
+      "cuda-cudart-13-0": "13.0.96-1"
+    },
+    "python_packages": {
+      "blobfile": "3.2.0",
+      "einops": "0.8.2",
+      "h2": "4.4.0",
+      "hpack": "4.2.0",
+      "httpcore": "1.0.9",
+      "httpx": "0.28.1",
+      "hyperframe": "6.1.0",
+      "ml-dtypes": "0.5.4",
+      "numpy": "2.5.1",
+      "packaging": "26.2",
+      "safetensors": "0.8.0",
+      "tiktoken": "0.13.0",
+      "tokenizers": "0.22.2",
+      "torch": "2.11.0",
+      "transformers": "4.56.2",
+      "triton": "3.6.0"
+    }
+  }
+}

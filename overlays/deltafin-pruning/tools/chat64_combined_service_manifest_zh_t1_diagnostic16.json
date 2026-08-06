@@ -1,0 +1,23 @@
+{
+  "schema": "deltafin.chat64-combined-service-manifest.v1",
+  "name": "chat64-g4s4-shared-prefix-fresh-t1-diagnostic16-v1",
+  "profile": "chat64_v1",
+  "diagnostic": true,
+  "max_new": 16,
+  "checkpoints": [8, 16],
+  "prefix_token_ids": [163587, 2778, 6244, 878, 2482, 1, 163589],
+  "rerun_of": "bench-results/chat64-combined-service-pilot2-20260805-r1",
+  "requests": [
+    {
+      "domain": "zh-daily",
+      "candidate_mode": "t1",
+      "prompt": "请用约50个token直接回答，不要标题：为什么洗手能减少感染传播？请说明病原体与传播机制。",
+      "required_term_groups": [["病原", "细菌", "病毒", "微生物"], ["传播", "接触"]],
+      "t1_oracle": {
+        "completion_token_ids": [381,3975,28379,151339,8255,9902,864,19136,28379,151339,8255,9902,378,1413,28379,923],
+        "completion_text": "**为什么洗手能减少感染传播？**\n\n洗手能减少感染传播，因为洗手可以",
+        "finish_reason": "length"
+      }
+    }
+  ]
+}

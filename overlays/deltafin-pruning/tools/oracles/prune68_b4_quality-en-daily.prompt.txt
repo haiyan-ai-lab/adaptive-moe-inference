@@ -1,0 +1,1 @@
+Answer in one sentence using at most 20 words: Why is two-factor authentication safer than a password alone?

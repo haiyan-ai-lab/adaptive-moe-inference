@@ -1,0 +1,27 @@
+{
+  "schema": "deltafin.chat64_code_python_oracle.v1",
+  "profile": "chat64_v1",
+  "source": "bench-results/chat64-quality-code-python-20260805-r1",
+  "prompt": "Answer in one sentence using at most 20 words: What guarantee does a Python context manager provide?",
+  "input_token_ids": [
+    163587, 2778, 6244, 878, 2482, 1, 163589, 33853, 306, 1101, 23819,
+    2389, 623, 1867, 220, 577, 7030, 25, 5071, 15613, 2354, 261, 17763,
+    4122, 10818, 3452, 30, 163588, 2778, 163589, 163586, 163587, 2778,
+    6244, 878, 69702, 1, 163589, 163587, 12092, 163589
+  ],
+  "completion_token_ids": [
+    32, 17763, 4122, 10818, 41598, 473, 276, 6749, 748, 413, 12764, 9956,
+    347, 19656, 8, 1322, 276, 1268, 7189, 63, 3744, 78388, 11, 2167,
+    581, 519, 8297, 19202, 3385, 28115, 13
+  ],
+  "completion_text": "A Python context manager guarantees that the resource will be properly released (closed) when the `with` block exits, even if an exception occurs during cleanup.",
+  "baseline": {
+    "output_tokens_including_close": 32,
+    "ttft_seconds": 124.8527634,
+    "decode_tps": 0.10211728871902166,
+    "total_seconds": 428.46633274,
+    "physical_read_bytes": 1681819590656,
+    "cgroup_memory_peak_bytes": 78661562368,
+    "mask_sha256": "ef7a98e856146109482ef33df418eb1ad8de76f924e37c2058a1c15e90fdd4e8"
+  }
+}
