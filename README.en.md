@@ -19,7 +19,9 @@
 
 ---
 
-This project targets large MoE models such as Kimi K3 whose weights are much larger than device memory, publishing route-driven expert streaming, reversible runtime profiles and reproducible evidence. The current end-to-end reference is one NVIDIA GB10 (128 GB unified memory): roughly 1.56 TB of weights need not fit in VRAM at once because experts are streamed between unified memory and NVMe according to routing decisions.
+This project targets large MoE models such as Kimi K3 whose weights are much larger than device memory, publishing route-driven expert streaming, reversible runtime profiles and reproducible evidence. **The core method is not limited to a single machine class**; the currently published implementation and measurements are based on NVIDIA GB10 and CUDA, and the first platform measured end to end is a GB10 device with 128 GB of unified memory, on which this **2.78T-parameter model activating 104.2B per token** executes the complete 93-layer path, keeping 896 routed experts, 2 shared experts and Top-16 routing.
+
+At roughly 1.56 TB, the weights are more than ten times device memory, so inference is not a matter of "fitting the model into VRAM" but of **route-driven expert streaming beyond device memory**, between unified memory and NVMe. This repository publishes the implementation, its validation status, measured comparisons and rollback boundaries; the next stage will extend validation to H200, H20 and further compute platforms.
 
 ## Technical highlights and distinctive mechanisms
 
@@ -27,61 +29,115 @@ This project targets large MoE models such as Kimi K3 whose weights are much lar
 
 Fetch the experts selected for each token from NVMe and pipeline storage reads, memory transfer and computation.
 
-- **Current status**: Full93 has completed end-to-end validation.
+- **Current status**: about 1.56 TB of weights ran end to end on a 128 GB unified-memory device, with the 93-layer full profile keeping 896+2 experts and Top-16 routing.
 
-### 2. Structurally complete path and reversible efficiency profile
+### 2. The 93-layer full profile and the 68-layer pruned profile
 
-Full93 (the structurally complete path) and Structural68 (the reversible approximate efficiency profile) share one checkpoint, switch at runtime and never delete weights.
+The 93-layer full profile and the 68-layer pruned profile share one checkpoint, switch at runtime and never delete weights; the 68-layer pruned profile is an approximate runtime profile.
 
-- **Current status**: both profiles are measured.
+- **Current status**: both profiles are measured across 36 single-stream runs in total; the 68-layer mask proves itself arithmetically — active layer calls equal 68 × emitted tokens, closing exactly on all 24 runs.
 
 ### 3. Shared-expert residency
 
 Keep the shared experts used by every layer in memory to avoid repeated reads.
 
-- **Current status**: [component-level Full93 measurements](overlays/deltafin-exact/tools/baselines/full93-shared-resident-ROUND_SUMMARY.md) pass short-output token-identical checks, with broader quality validation continuing.
+- **Current status**: [component-level measurements on the structurally complete path](overlays/deltafin-exact/tools/baselines/full93-shared-resident-ROUND_SUMMARY.md) pass short-output token-identical checks, with broader quality validation continuing.
 
 ### 4. Fixed-length four-request batching with row-wise exactness
 
 Four requests share spine and expert reads while each row is checked against its single-request output.
 
-- **Current status**: frozen as a reproducible fixed-length batch path.
+- **Current status**: [three confirmation runs](overlays/deltafin-pruning/tools/baselines/structural68-b1-b4-frozen-ROUND_SUMMARY.md) all passed 4/4 row-wise token-identical checks and every resource gate, and the path is frozen as a reproducible route for fixed-length batch workloads.
 
 ## Technical baselines and measured improvements
 
-1. **Aggregate medians over 36 single-stream runs**: on the same hardware, weights and protocol, Structural68 improves decode throughput by 37.2%, reduces time to first token by 27.8%, and reduces the process-accounted storage-read proxy per output token by 31.2% relative to Full93.
-2. **Shared-expert residency component versus sequential loading**: with about 11.324 GiB of resident memory, decode throughput improves by 10.27%, the process-accounted storage-read proxy per output token falls by 17.31%, and preload wait falls by 36.15%.
-3. **Structural68 fixed-length four-request execution versus its single-request path**: aggregate throughput improves by 103.5% and the process-accounted storage-read proxy per output token falls by 57.9%, while per-request throughput falls by about 49%.
+**The 93-layer full profile → the 68-layer pruned profile**, on the same hardware, weights and protocol v2. Two statistical framings side by side:
+
+| Statistical framing | Sample | Decode throughput | Time to first token | Process-accounted storage-read proxy/token |
+|---|---|---:|---:|---:|
+| Ratio of per-profile medians | 12 + 24 single-stream runs | +37.2% | -27.8% | -31.2% |
+| Median paired change | the 12 requests answered by both profiles | **+37.33%** (higher on 12/12) | **-29.95%** (lower on 12/12) | **-30.81%** (lower on 11/12) |
+
+These two rows are two ways of measuring, not one number stated twice: the first takes each profile's own median and compares them, while the second pairs question by question over only those requests both profiles answered, then takes the median change.
+
+In addition, **the 68-layer pruned profile's fixed-length four-request execution versus its own single-request path**: aggregate throughput improves by 103.5% and the process-accounted storage-read proxy per output token falls by 57.9%, while per-request throughput falls by about 49% — that is, per-token latency nearly doubles. The component-level baseline for shared-expert residency belongs to the official-mechanism results and appears in the next section.
 
 > Validation scope: all results in this section come from same-environment tests in the current GB10 reference environment.
 
-## Future work and expected headroom
+## Comparison against the official K3 report mechanisms
 
-The next goal is to extend validated component-level and fixed-scenario gains into broader, reproducible end-to-end capabilities. An existing fixed-prefix Full93 KAT reports about 1.57× in that specific reuse scenario, providing quantitative evidence for the state-caching direction.
+The mechanisms covered in the official Kimi K3 technical report are mapped item by item to their local validation status: measured directions carry results and trade-offs, and unmeasured ones are listed as future plans.
 
-1. **Expert delivery and read reuse**: continue improving shared-expert residency, expert prefetch and storage-to-compute pipelining to reduce wait time on the structurally complete path.
-2. **KDA state and long context**: extend the [fixed-prefix validation](overlays/deltafin-exact/tools/baselines/k3-official-report-optimization-map.md) to multiple prefixes, sparse checkpoints and service-level caching, while continuing to evaluate FlashKDA.
-3. **Dynamic batching**: extend fixed-length four-request execution to variable-length requests, dynamic admission and independent termination, carrying its aggregate-throughput advantage into real serving workloads.
-4. **Multi-token generation**: the repository already includes a [speculative decoding framework](overlays/deltafin-exact/tools/spec_decode.py) in which Kimi K3 verifies every accepted token; MTP/EAGLE-3 will enter end-to-end evaluation when compatible predictor weights are available.
-5. **Quality and reproducibility**: extend long-context and multi-turn validation, publish a broader reproducible quality suite, and add repeated-run and variance reporting.
-6. **Common promotion criteria**: a candidate should generally deliver at least 5% repeatable end-to-end improvement while passing output validation, no-swap, no-OOM, no-silent-fallback and rollback requirements.
+| Official mechanism | Local validation status | Conclusion |
+|---|---|---|
+| Shared expert overlap | With about 11.324 GiB of resident memory, residency raises decode throughput by 10.27%, lowers the process-accounted storage-read proxy/token by 17.31% and preload wait by 36.15%; side-stream overlap is neutral to harmful | Adopt residency, reject overlap |
+| FlashKDA chunkwise prefill | Micro-benchmark speedups of 41.85×/78.10×/101.45× at T=32/128/512, but output diverges from the current FP32 recurrence | Reject for the exact path; retain as a long-context candidate |
+| WarpDecode token-centric MXFP4 | All bitwise exactness gates pass, but measured warp8 speedup is only 1.045× | Stop before layout conversion; do not produce a 1.45 TB offline-permuted copy |
+| KDA-aware prefix cache | Single-prefix 93-layer validation reports about 1.57× and TTFT about -36% | Extend to multiple prefixes, sparse checkpoints and service-level caching |
+| Latent router / AttnRes fusion | Not yet measured locally | Queued after WarpDecode; stop if the cumulative end-to-end estimate falls below 5% |
+| EAGLE-3 / MTP draft | The official checkpoint has `num_nextn_predict_layers=0` and ships no draft weights | Currently blocked; retained as a future direction |
+| MXFP8 activations | Conflicts with the current FP32 exactness contract | Approximate branch only |
 
-## Platform expansion
+The full mapping and its supporting rationale are in the [official-report optimization map](overlays/deltafin-exact/tools/baselines/k3-official-report-optimization-map.md).
 
-1. **Current measured deployment**: this release completes deployment, tuning and end-to-end measurement on an NVIDIA DGX Spark with one GB10; it is the first measured reference platform, not the project boundary.
-2. **Platform expansion roadmap**: the project will progressively extend adaptation and validation to NVIDIA H200, H20, additional NVIDIA GPUs, and China-developed GPU/NPU platforms under a consistent methodology for environment, correctness, performance and resource evaluation.
-3. **China-developed compute adaptation**: the project welcomes access to China-developed GPU/NPU environments, and hardware vendors, system-software teams and community contributors are welcome to submit an Issue or Pull Request (PR) for operator ports and optimization validation.
+## Platform and hardware adaptation
+
+1. **No single machine is the boundary**: route-driven expert streaming, reversible runtime profiles and the resource-gate protocol constrain the weight-supply path and the way correctness is verified, and can be re-parameterized across different memory hierarchies and interconnects; the published implementation is CUDA-based, and moving to another accelerator requires the corresponding operator ports.
+2. **First measured reference**: this release completes deployment, tuning and end-to-end measurement on an NVIDIA DGX Spark (one GB10, 128 GB unified memory); it is the first measured reference platform, not the project boundary.
+3. **Platform expansion roadmap**: the project will progressively extend adaptation and validation to NVIDIA H200, H20, additional NVIDIA GPUs, and China-developed GPU/NPU platforms under a consistent methodology for environment, correctness, performance and resource evaluation.
+4. **China-developed compute adaptation**: the project welcomes access to China-developed GPU/NPU environments, and hardware vendors, system-software teams and community contributors are welcome to submit an Issue or Pull Request (PR) for operator ports and optimization validation.
+
+## Detailed protocols and supporting evidence
+
+### 1. Single-stream baseline and resource gates
+
+Summary of **36 single-stream runs** under protocol v2.
+
+| Profile | Valid runs | Median TTFT | Median decode | Median process-accounted storage-read proxy/output token |
+|---|---:|---:|---:|---:|
+| 93-layer full profile (896+2 experts, Top-16) | 12 | 212.7 s | 0.0699 token/s | 71.3 GiB |
+| 68-layer pruned profile | 24 | 153.5 s | 0.0959 token/s | 49.0 GiB |
+
+- All 36 runs **passed every resource gate**, with zero cgroup and process swap throughout and zero CUDA MoE synchronous fallbacks.
+- Hard memory ceiling of 100 GiB (`MemoryMax=100G`, `MemorySwapMax=0`); no OOM event.
+- The two profiles have median process-accounted storage-read proxies of 71.3 and 49.0 GiB per emitted token. Together with expert-fetch waits, expert-weight supply and the I/O path remain the highest-value throughput levers.
+
+The 68-layer runtime layer mask proves itself arithmetically: active layer calls equal 68 × emitted tokens, closing exactly on all 24 runs.
+
+### 2. Profile selection
+
+The 93-layer full profile is the structurally complete reference; the 68-layer pruned profile is an explicitly selected approximate profile for efficient operation and deployment exploration.
+
+In the independent depth-selection protocol, cutting to 84 layers delivers about +9.91%, and cutting to 68 reaches **+35.75% with the process-accounted storage-read proxy/output token down 31.23%**. The subsequent three paired single-stream 68-versus-66 runs improved median decode throughput by 3.27%; a separate fixed four-way [B4 approximate discovery](overlays/deltafin-pruning/tools/baselines/max-throughput-66-b4-ROUND_SUMMARY.md#result) measured 2.34%. The protocols differ, and neither result passed the 5% promotion gate, so the 68-layer pruned profile remains the current balance point. Paired results are given under "Technical baselines and measured improvements" above.
+
+How often the cgroup memory peak reaches the ceiling differs too: the 93-layer full profile touched the 100 GiB ceiling on all 12 runs; the 68-layer pruned profile touched it on 18 of 24 and bottomed out at 87.4 GiB.
+
+### 3. Fixed-length four-request batching
+
+The publicly frozen path uses the 68-layer pruned profile, fixed-length four-request execution and a short-output protocol. Four requests share one weight read, reducing the process-accounted storage-read proxy/output token from 58.5 GB to 24.6 GB; in every repeat, 4/4 rows remain token-identical to their corresponding 68-layer single-stream reference outputs. Row-exactness is defined against the 68-layer pruned profile, which remains approximate relative to the 93-layer full profile; the per-request latency cost positions this path for batch workloads rather than interactive chat.
+
+This path completed three valid confirmation runs with aggregate throughput spanning 0.192–0.214 token/s. The two rotated results were about 9–10% below the unrotated result, and that variance is retained in the public range. The full contract and repeat records are in the [frozen summary](overlays/deltafin-pruning/tools/baselines/structural68-b1-b4-frozen-ROUND_SUMMARY.md) and the [row-exact summary](overlays/deltafin-pruning/tools/baselines/b4-row-exact-batched-ROUND_SUMMARY.md).
+
+## Quality validation
+
+Current quality checks use the GB10 reference environment and a short-question sample oriented toward everyday use.
+
+The full 93-layer path was checked question by question in the current same-question sample. Its core answer conclusions broadly align with the official cloud service, demonstrating stable local inference quality within the present validation scope.
+
+The 68-layer pruned profile shows strong potential in the current short-question checks. Its main observed tendency is to produce fuller, longer answers: a median of 119 tokens on matched questions versus 53 for the full profile, with further response-convergence improvements on the roadmap.
+
+This release does not publish quality-evaluation materials or per-question results; a publicly reproducible quality suite is future work.
 
 ## Model checkpoint
 
 - **Checkpoint**: Moonshot AI's official [`moonshotai/Kimi-K3`](https://huggingface.co/moonshotai/Kimi-K3/tree/c5d1dd4c428bd1ce8b88c5044f3b6ccde9e3b721)
 - **Revision**: [`c5d1dd4c428bd1ce8b88c5044f3b6ccde9e3b721`](https://huggingface.co/moonshotai/Kimi-K3/commit/c5d1dd4c428bd1ce8b88c5044f3b6ccde9e3b721)
 - **Weight format**: 96 Safetensors shards (about 1.56 TB); routed experts retain the official MXFP4 representation, while the resident spine is converted to packed INT8 for local execution.
-- **Runtime profile**: Structural68 is a runtime configuration, not a separate checkpoint or fine-tuned model.
+- **Runtime profile**: the 68-layer pruned profile is a runtime configuration, not a separate checkpoint or fine-tuned model.
 
 ## Current reference environment and environment lock
 
-The following is the current GB10 reference environment; Full93 and Structural68 use the same environment lock:
+The following is the current GB10 reference environment; the 93-layer full profile and the 68-layer pruned profile use the same environment lock:
 
 | Component | Measured version |
 |---|---|
@@ -97,52 +153,24 @@ Core dependency versions, SOABI, CUDA runtime and source-tree hashes are pinned 
 "$DELTAFIN_PYTHON" tools/verify_environment.py
 ```
 
-## Detailed protocols and supporting evidence
-
-### 1. Single-stream baseline and resource gates
-
-Summary of **36 single-stream runs** under protocol v2.
-
-| Profile | Valid runs | Median TTFT | Median decode | Median process-accounted storage-read proxy/output token |
-|---|---:|---:|---:|---:|
-| Full93 (896+2 experts, Top-16) | 12 | 212.7 s | 0.0699 token/s | 71.3 GiB |
-| Structural68 | 24 | 153.5 s | 0.0959 token/s | 49.0 GiB |
-
-- All 36 runs **passed every resource gate**, with zero cgroup and process swap throughout and zero CUDA MoE synchronous fallbacks.
-- Hard memory ceiling of 100 GiB (`MemoryMax=100G`, `MemorySwapMax=0`); no OOM event.
-- The two profiles have median process-accounted storage-read proxies of 71.3 and 49.0 GiB per emitted token. Together with expert-fetch waits, expert-weight supply and the I/O path remain the highest-value throughput levers.
-
-The Structural68 runtime layer mask proves itself arithmetically: active layer calls equal 68 × emitted tokens, closing exactly on all 24 runs.
-
-### 2. Profile selection and paired subset
-
-Full93 is the structurally complete reference; Structural68 is an explicitly selected approximate efficiency profile for efficient operation and deployment exploration.
-
-In the independent depth-selection protocol, cutting to 84 layers delivers about +9.91%, and cutting to 68 reaches **+35.75% with the process-accounted storage-read proxy/output token down 31.23%**. The subsequent three paired single-stream 68-versus-66 runs improved median decode throughput by 3.27%; a separate fixed four-way [B4 approximate discovery](overlays/deltafin-pruning/tools/baselines/max-throughput-66-b4-ROUND_SUMMARY.md#result) measured 2.34%. The protocols differ, and neither result passed the promotion gate above, so Structural68 remains the current balance point.
-
-Across the **12-request paired subset** answered by both profiles, Structural68 has lower time to first token on 12 of 12 (median change **-29.95%**), higher decode throughput on 12 of 12 (**+37.33%**), and a lower process-accounted storage-read proxy/output token on 11 of 12 (**-30.81%**).
-
-Memory headroom differs too: Full93 touched the 100 GiB ceiling on all 12 runs; Structural68 touched it on 18 of 24 and bottomed out at 87.4 GiB.
-
-### 3. Fixed-length four-request batching
-
-The publicly frozen path uses Structural68, fixed-length four-request execution and a short-output protocol. Four requests share one weight read, reducing the process-accounted storage-read proxy/output token from 58.5 GB to 24.6 GB; in every repeat, 4/4 rows remain token-identical to their corresponding Structural68 single-stream oracles. Row-exactness is defined against Structural68, which remains approximate relative to Full93; the per-request latency cost positions this path for batch workloads rather than interactive chat.
-
-This path completed three valid confirmation runs with aggregate throughput spanning 0.192–0.214 token/s. The two rotated results were about 9–10% below the unrotated result, and that variance is retained in the public range. The full contract and repeat records are in the [frozen summary](overlays/deltafin-pruning/tools/baselines/structural68-b1-b4-frozen-ROUND_SUMMARY.md) and the [row-exact summary](overlays/deltafin-pruning/tools/baselines/b4-row-exact-batched-ROUND_SUMMARY.md).
-
-## Quality validation
-
-Current quality checks use the GB10 reference environment and a short-question canary oriented toward everyday use.
-
-The full 93-layer path was checked question by question in the current same-question canary. Its core answer conclusions broadly align with the official cloud service, demonstrating stable local inference quality within the present validation scope.
-
-The 68-layer profile shows strong potential in the current short-question checks. Its main observed tendency is to produce fuller, longer answers: a median of 119 tokens on matched questions versus 53 for the full profile, with further response-convergence improvements on the roadmap.
-
-The repository also publishes compact quality oracles, prompts and methodology for reviewing the current results.
-
 ## Model structure and optimization constraints
 
 In Kimi K3's official configuration the MoE latent dimension `routed_expert_hidden_size` is `3584`, exactly half the hidden dimension of `7168`, while a single expert's intermediate dimension `moe_intermediate_size` is `3072`: the model projects down to half width before running a larger expert pool there, and `896-choose-16` still leaves sparsity at `1/56`. Doubling the expert count therefore does not imply free redundancy to cut — a constraint that bounds what pruning can be expected to deliver.
+
+## Future work and expected headroom
+
+The table below gives the **measured basis** and the **expected headroom** for each direction. Directions not yet measured are given a method and a decision criterion rather than a number.
+
+| Direction | Measured basis | Expected headroom and techniques |
+|---|---|---|
+| Expert delivery and read reuse | Both shared-expert residency and fixed four-request sharing are measured positive; the latter cuts the process-accounted storage-read proxy/token to 24.6 GB | Single-stream read proxy/token still sits at 49.0–71.3 GiB, and batching already proves one weight read can be amortized across requests; continue with expert prefetch and read-to-compute pipelining |
+| KDA state and long context | Single-prefix prefix caching is measured positive (see the comparison table above) | Extend to multiple prefixes, sparse turn checkpoints, read-only snapshots and multi-session LRU, while continuing to evaluate FlashKDA |
+| Dynamic batching | Fixed-length four-request aggregate throughput +103.5% | Assess how much of that gain survives variable-length requests, dynamic admission and independent termination |
+| Multi-token generation | The official checkpoint has `num_nextn_predict_layers=0` and ships no draft weights; the repository already includes a [speculative decoding framework](overlays/deltafin-exact/tools/spec_decode.py) in which Kimi K3 verifies every accepted token | **Future direction**: MTP/EAGLE-3 enters end-to-end evaluation once compatible predictor weights exist; self-drafting from multi-layer intermediate states continues as a parallel alternative |
+| Operators and kernels | FlashKDA and WarpDecode measurements are in the comparison table above | Neither measured route yet satisfies the exactness contract and the end-to-end promotion gate at once, so they currently rank below supply-side optimization |
+| Quality and reproducibility | Currently only internal short-question sampling | Extend long-context and multi-turn validation, publish a reproducible quality suite, and add repeated-run and variance reporting |
+
+**Promotion gate and target**: a candidate should generally deliver at least 5% repeatable end-to-end improvement while passing output validation, no-swap, no-OOM, no-silent-fallback and rollback requirements; supply-side directions target double-digit gains. Gains measured under different protocols are not additive.
 
 ## Repository layout
 
