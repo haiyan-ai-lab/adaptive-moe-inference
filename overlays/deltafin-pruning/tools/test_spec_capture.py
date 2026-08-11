@@ -27,6 +27,26 @@ class _Modeling:
     fused_recurrent_kda = chunk_kda
 
 
+class _MutatingModeling:
+    """Kernel double that mutates its operands after reading them.
+
+    The real verifier may retain views whose owners continue through the layer.
+    Replay must therefore own an immutable transaction-boundary copy rather
+    than relying on those tensors remaining untouched until rollback.
+    """
+
+    ShortConvolution = _ShortConvolution
+
+    @staticmethod
+    def chunk_kda(**kwargs):
+        state = kwargs["initial_state"] + kwargs["q"].sum()
+        kwargs["initial_state"].add_(1)
+        kwargs["q"].add_(2)
+        return kwargs["q"], state
+
+    fused_recurrent_kda = chunk_kda
+
+
 class _Cache:
     def __init__(self, mla_length, kda_layers=(1, 2)):
         size = max((0, *kda_layers)) + 1
@@ -126,6 +146,69 @@ class CaptureAuditTests(unittest.TestCase):
         self.assertEqual(telemetry["token_count"], 4)
         self.assertEqual(telemetry["recurrence_calls"], 2)
         self.assertEqual(telemetry["short_conv_calls"], 6)
+
+    def test_replay_owns_immutable_recurrence_operands(self):
+        layer = {"id": 1}
+        modeling = _MutatingModeling()
+        modeling.ShortConvolution = type(
+            "ShortConvolution",
+            (_ShortConvolution,),
+            {},
+        )
+        spec_decode.install(modeling, lambda: layer["id"])
+        spec_decode.arm(expected_layers=(1,))
+        q = torch.arange(4, dtype=torch.float32).reshape(1, 2, 1, 2)
+        initial_state = torch.zeros(1, 1, 2, 1)
+
+        _, wide_state = modeling.chunk_kda(
+            q=q,
+            k=torch.zeros_like(q),
+            v=torch.zeros_like(q),
+            g=torch.zeros_like(q),
+            beta=torch.zeros(1, 2, 1),
+            initial_state=initial_state,
+            output_final_state=True,
+        )
+        replay_state, _ = spec_decode._replay_layer(
+            spec_decode._CAP[1], keep=2
+        )
+
+        self.assertTrue(torch.equal(replay_state, wide_state))
+
+    def test_replay_owns_immutable_shortconv_inputs(self):
+        layer = {"id": 1}
+        modeling = _Modeling()
+        modeling.ShortConvolution = type(
+            "ShortConvolution",
+            (_ShortConvolution,),
+            {},
+        )
+        spec_decode.install(modeling, lambda: layer["id"])
+        spec_decode.arm(expected_layers=(1,))
+        x = torch.arange(12, dtype=torch.float32).reshape(1, 2, 6)
+        pre = torch.arange(24, dtype=torch.float32).reshape(1, 6, 4)
+        original_x = x.clone()
+        original_pre = pre.clone()
+        modeling.ShortConvolution().forward(x=x, cache=pre)
+        modeling.chunk_kda(
+            q=torch.zeros(1, 2, 1, 2),
+            k=torch.zeros(1, 2, 1, 2),
+            v=torch.zeros(1, 2, 1, 2),
+            g=torch.zeros(1, 2, 1, 2),
+            beta=torch.zeros(1, 2, 1),
+            initial_state=torch.zeros(1, 1, 2, 2),
+            output_final_state=True,
+        )
+        x.add_(100)
+        pre.add_(200)
+
+        _, convs = spec_decode._replay_layer(spec_decode._CAP[1], keep=2)
+        full = torch.cat(
+            [original_pre, original_x.transpose(1, 2)], dim=-1
+        )
+        expected = full[:, :, 2:6].contiguous()
+
+        self.assertTrue(torch.equal(convs[0], expected))
 
     def test_missing_expected_layer_fails_closed_with_telemetry(self):
         self._capture((1,))

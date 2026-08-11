@@ -2,6 +2,7 @@
 """Regression tests for speculative emission bounds and capture lifetime."""
 from __future__ import annotations
 
+import contextlib
 import os
 import hashlib
 import json
@@ -538,6 +539,356 @@ class ReplayCaptureLifetimeTests(unittest.TestCase):
 
 
 class ExactExternalDraftVerifierTests(unittest.TestCase):
+    def test_native_dspark_value_audit_compares_replay_with_t1_oracle(self):
+        class Capture:
+            def __init__(self, rows):
+                self.rows = rows
+                self.discarded = False
+
+            def discard(self):
+                self.discarded = True
+
+        class Owner:
+            target_commit_mode = "sequential"
+
+            def __init__(self):
+                self.captures = []
+                self.staged = None
+
+            def new_target_capture(self, rows):
+                result = Capture(rows)
+                self.captures.append(result)
+                return result
+
+            def combine_target_captures(self, captures):
+                return tuple(captures)
+
+            def stage_verified_target(self, **kwargs):
+                self.staged = kwargs
+
+        class ValueCapture:
+            pass
+
+        def logits(tokens):
+            result = torch.zeros(1, len(tokens), 64)
+            for row, token in enumerate(tokens):
+                result[0, row, token] = 1
+            return result
+
+        owner = Owner()
+        evidence = {}
+        cache = object()
+        captures = [ValueCapture(), ValueCapture(), ValueCapture()]
+        with (
+            mock.patch.dict(
+                os.environ, {"K3_DSPARK_VALUE_AUDIT": "1"}
+            ),
+            mock.patch.object(kr.spec_decode, "ROLLBACK", "replay"),
+            mock.patch.object(kr.spec_decode, "snapshot_mla", return_value={}),
+            mock.patch.object(kr.spec_decode, "arm") as arm,
+            mock.patch.object(kr.spec_decode, "release") as release,
+            mock.patch.object(
+                kr.spec_decode, "rollback_replay", return_value={"keep": 2}
+            ) as replay,
+            mock.patch.object(kr, "snapshot_states", return_value=object()),
+            mock.patch.object(kr, "restore_states") as restore,
+            mock.patch.object(
+                kr, "forward_pass",
+                side_effect=[logits([7, 8]), logits([7]), logits([8])],
+            ),
+            mock.patch.object(
+                kr.spec_value_audit,
+                "LayerValueCapture",
+                side_effect=captures,
+            ),
+            mock.patch.object(
+                kr.spec_value_audit,
+                "cache_digests",
+                side_effect=[{"state": "replay"}, {"state": "sequential"}],
+            ),
+            mock.patch.object(
+                kr.spec_value_audit,
+                "combine_layer_captures",
+                return_value="combined",
+            ),
+            mock.patch.object(
+                kr.spec_value_audit,
+                "compare_layer_captures",
+                return_value={"exact": False, "first_mismatch": {"physical_layer": 2}},
+            ),
+            mock.patch.object(
+                kr.spec_value_audit,
+                "compare_logits",
+                return_value={"exact": True},
+            ),
+            mock.patch.object(
+                kr.spec_value_audit,
+                "compare_cache_digests",
+                return_value={"exact": False, "first_mismatch": "kda.2.recurrent"},
+            ),
+        ):
+            new, _tag, accepted = kr._verify_draft_tokens_exact(
+                [], cache, lambda ids: ids, 6, [7], 1,
+                remaining=2,
+                source="native-dspark",
+                evidence=evidence,
+                target_tap_owner=owner,
+            )
+
+        self.assertEqual(new, [7, 8])
+        self.assertEqual(accepted, 1)
+        arm.assert_called_once_with()
+        replay.assert_called_once_with(
+            cache,
+            2,
+            {},
+            expected_mla_layers=kr._EXPECTED_MLA_LAYER_IDS,
+            expected_kda_layers=kr._EXPECTED_KDA_LAYER_IDS,
+        )
+        release.assert_called_once_with()
+        restore.assert_called_once()
+        self.assertEqual(evidence["value_audit"]["layers"]["exact"], False)
+        self.assertEqual(
+            evidence["value_audit"]["cache"]["first_mismatch"],
+            "kda.2.recurrent",
+        )
+        self.assertEqual(owner.staged["rows"], tuple(owner.captures[1:]))
+
+    def test_native_dspark_full_accept_commits_target_state_token_by_token(self):
+        class Capture:
+            def __init__(self, rows):
+                self.rows = rows
+                self.discarded = False
+
+            def discard(self):
+                self.discarded = True
+
+        class Owner:
+            def __init__(self):
+                self.target_commit_mode = "sequential"
+                self.captures = []
+                self.staged = None
+
+            def new_target_capture(self, rows):
+                capture = Capture(rows)
+                self.captures.append(capture)
+                return capture
+
+            def combine_target_captures(self, captures):
+                return tuple(captures)
+
+            def stage_verified_target(self, **kwargs):
+                self.staged = kwargs
+
+        owner = Owner()
+        verifier = _VerifierLogits(
+            [7, 8, 9],
+            {
+                "row_argmax_calls": 0,
+                "bulk_transfers": 0,
+                "scalar_position_reads": 0,
+            },
+        )
+        sequential = [
+            _VerifierLogits(
+                [token],
+                {
+                    "row_argmax_calls": 0,
+                    "bulk_transfers": 0,
+                    "scalar_position_reads": 0,
+                },
+            )
+            for token in (7, 8, 9)
+        ]
+        forwarded = []
+
+        def forward(_layers, _cache, hidden, **kwargs):
+            forwarded.append((list(hidden), kwargs.get("target_tap_capture")))
+            return [verifier, *sequential][len(forwarded) - 1]
+
+        snapshot = object()
+        evidence = {}
+        with (
+            mock.patch.object(kr.spec_decode, "ROLLBACK", "replay"),
+            mock.patch.object(kr.spec_decode, "snapshot_mla", return_value={}),
+            mock.patch.object(kr, "snapshot_states", return_value=snapshot),
+            mock.patch.object(kr, "restore_states") as restore,
+            mock.patch.object(kr, "forward_pass", side_effect=forward),
+        ):
+            new, _tag, accepted = kr._verify_draft_tokens_exact(
+                [],
+                object(),
+                lambda ids: ids,
+                6,
+                [7, 8],
+                1,
+                remaining=3,
+                source="native-dspark",
+                evidence=evidence,
+                target_tap_owner=owner,
+            )
+
+        self.assertEqual(new, [7, 8, 9])
+        self.assertEqual(accepted, 2)
+        self.assertEqual([ids for ids, _capture in forwarded], [
+            [6, 7, 8],
+            [6],
+            [7],
+            [8],
+        ])
+        restore.assert_called_once_with(mock.ANY, snapshot)
+        self.assertTrue(owner.captures[0].discarded)
+        self.assertEqual(
+            owner.staged["rows"], tuple(owner.captures[1:])
+        )
+        self.assertEqual(
+            owner.staged["committed_input_ids"], [6, 7, 8]
+        )
+        self.assertEqual(evidence["rollback_executed"], "sequential-rerun")
+
+    def test_replay_full_accept_rebuilds_state(self):
+        """Full accept certifies decisions, not wide-pass cache equality."""
+        class Capture:
+            pass
+
+        class Owner:
+            target_commit_mode = "replay"
+
+            def __init__(self):
+                self.capture = Capture()
+                self.staged = None
+
+            def new_target_capture(self, rows):
+                self.rows = rows
+                return self.capture
+
+            def prefix_target_capture(self, capture, rows):
+                return (capture, rows)
+
+            def stage_verified_target(self, **kwargs):
+                self.staged = kwargs
+
+        owner = Owner()
+        verifier = _VerifierLogits(
+            [7, 8, 9],
+            {
+                "row_argmax_calls": 0,
+                "bulk_transfers": 0,
+                "scalar_position_reads": 0,
+            },
+        )
+        evidence = {}
+        cache = object()
+        with (
+            mock.patch.object(kr.spec_decode, "ROLLBACK", "replay"),
+            mock.patch.object(kr.spec_decode, "snapshot_mla", return_value={}),
+            mock.patch.object(kr.spec_decode, "arm") as arm,
+            mock.patch.object(kr.spec_decode, "release") as release,
+            mock.patch.object(kr.spec_decode, "rollback_replay") as replay,
+            mock.patch.object(kr, "snapshot_states", return_value=object()),
+            mock.patch.object(kr, "restore_states") as restore,
+            mock.patch.object(kr, "forward_pass", return_value=verifier),
+        ):
+            new, _tag, accepted = kr._verify_draft_tokens_exact(
+                [],
+                cache,
+                lambda ids: ids,
+                6,
+                [7, 8],
+                1,
+                remaining=3,
+                source="native-dspark",
+                evidence=evidence,
+                target_tap_owner=owner,
+            )
+
+        self.assertEqual(new, [7, 8, 9])
+        self.assertEqual(accepted, 2)
+        arm.assert_called_once_with()
+        release.assert_called_once_with()
+        replay.assert_called_once_with(cache, 3, {})
+        restore.assert_not_called()
+        self.assertEqual(owner.staged["rows"], (owner.capture, 3))
+        self.assertEqual(evidence["rollback_executed"], "state-replay")
+        self.assertEqual(evidence["state_exactness"], "rebuilt")
+
+    def test_row_exact_t_full_accept_still_rebuilds_state(self):
+        class Capture:
+            pass
+
+        class Owner:
+            target_commit_mode = "row-exact-T"
+
+            def __init__(self):
+                self.capture = Capture()
+                self.staged = None
+
+            def new_target_capture(self, rows):
+                self.rows = rows
+                return self.capture
+
+            def prefix_target_capture(self, capture, rows):
+                return (capture, rows)
+
+            def stage_verified_target(self, **kwargs):
+                self.staged = kwargs
+
+        owner = Owner()
+        verifier = _VerifierLogits(
+            [7, 8, 9],
+            {
+                "row_argmax_calls": 0,
+                "bulk_transfers": 0,
+                "scalar_position_reads": 0,
+            },
+        )
+        evidence = {}
+        cache = object()
+        recurrent_enabled = []
+
+        @contextlib.contextmanager
+        def recurrent_scope(_modeling, enabled):
+            recurrent_enabled.append(enabled)
+            yield
+
+        with (
+            mock.patch.object(kr.spec_decode, "ROLLBACK", "replay"),
+            mock.patch.object(kr.spec_decode, "snapshot_mla", return_value={}),
+            mock.patch.object(kr.spec_decode, "arm"),
+            mock.patch.object(kr.spec_decode, "release"),
+            mock.patch.object(kr.spec_decode, "rollback_replay") as replay,
+            mock.patch.object(kr, "snapshot_states", return_value=object()),
+            mock.patch.object(kr, "restore_states"),
+            mock.patch.object(kr, "forward_pass", return_value=verifier),
+            mock.patch.object(kr.row_exact_t, "assert_pass_invariants"),
+            mock.patch.object(
+                kr.row_exact_t,
+                "kda_recurrent_scope",
+                side_effect=recurrent_scope,
+            ),
+        ):
+            new, _tag, accepted = kr._verify_draft_tokens_exact(
+                [],
+                cache,
+                lambda ids: ids,
+                6,
+                [7, 8],
+                1,
+                remaining=3,
+                source="native-dspark",
+                evidence=evidence,
+                target_tap_owner=owner,
+            )
+
+        self.assertEqual(new, [7, 8, 9])
+        self.assertEqual(accepted, 2)
+        # The exactness profile must never assume the equality it is trying to
+        # establish, so it rebuilds even when nothing was rejected.
+        replay.assert_called_once_with(cache, 3, {})
+        self.assertEqual(evidence["rollback_executed"], "row-exact-T-replay")
+        self.assertEqual(evidence["state_exactness"], "rebuilt")
+        self.assertEqual(recurrent_enabled, [True])
+
     def test_wrong_hybrid_consensus_cannot_cross_target_verifier(self):
         class FixedAssistant:
             device = torch.device("cpu")
@@ -965,6 +1316,8 @@ class UniversalDraftGeneratePolicyTests(unittest.TestCase):
 
     def test_fatal_restore_error_is_not_swallowed_into_t1_fallback(self):
         drafter = self.Drafter()
+        finish_calls = []
+        drafter.finish_request = lambda: finish_calls.append("finish")
         with (
             mock.patch.object(kr, "forward_pass", return_value=_logits(1)) as fwd,
             mock.patch.object(
@@ -986,6 +1339,41 @@ class UniversalDraftGeneratePolicyTests(unittest.TestCase):
                     universal_drafter=drafter,
                 )
         self.assertEqual(fwd.call_count, 1)
+        self.assertEqual(finish_calls, ["finish"])
+
+    def test_cleanup_failure_does_not_mask_fatal_generation_error(self):
+        drafter = self.Drafter()
+        drafter.finish_request = mock.Mock(
+            side_effect=RuntimeError("synthetic cleanup failure")
+        )
+        notices = []
+        with (
+            mock.patch.object(kr, "forward_pass", return_value=_logits(1)),
+            mock.patch.object(
+                kr,
+                "_verify_draft_tokens_exact",
+                side_effect=kr.ExactVerifierRestoreError("original fatal"),
+            ),
+            mock.patch.object(kr, "prefetch_prev_token"),
+            mock.patch.dict(os.environ, {"K3_PREFETCH": "0"}),
+        ):
+            with self.assertRaisesRegex(
+                kr.ExactVerifierRestoreError, "original fatal"
+            ):
+                kr.generate(
+                    [],
+                    object(),
+                    lambda ids: ids,
+                    [41],
+                    max_new=3,
+                    spec=True,
+                    universal_drafter=drafter,
+                    on_notice=notices.append,
+                )
+
+        drafter.finish_request.assert_called_once_with()
+        self.assertEqual(len(notices), 1)
+        self.assertIn("synthetic cleanup failure", notices[0])
 
 
 class ExactSpecAuditTests(unittest.TestCase):
@@ -2030,6 +2418,110 @@ class PackedHeadLifecycleTests(unittest.TestCase):
             status["native_symbol"], "k3_cuda_int8_gemv_warp8"
         )
         self.assertIsNone(status["native_telemetry_error"])
+
+
+
+class CompareOperandTraceTest(unittest.TestCase):
+    """The comparator must fail closed.
+
+    It used to `continue` past an operand it could not pair, so a trace that
+    compared nothing produced the same `first_divergent: None` as a trace that
+    compared everything and matched.  Two probe defects reached a written
+    conclusion that way.
+    """
+
+    def test_matching_trace_is_clean_and_trusted(self):
+        wide = [("x", ["a", "b"])]
+        parts = [[("x", ["a"])], [("x", ["b"])]]
+        result = kr._compare_operand_trace(0, wide, parts)
+        self.assertIsNone(result["first_divergent"])
+        self.assertTrue(result["trusted"])
+        self.assertEqual(result["probe_errors"], [])
+
+    def test_real_divergence_is_named_by_operand_and_position(self):
+        wide = [("x", ["a", "b"])]
+        parts = [[("x", ["a"])], [("x", ["ZZ"])]]
+        result = kr._compare_operand_trace(0, wide, parts)
+        self.assertEqual(
+            result["first_divergent"], {"operand": "x", "position": 1}
+        )
+        self.assertTrue(result["trusted"])
+
+    def test_operand_missing_from_a_control_is_reported_not_skipped(self):
+        wide = [("x", ["a", "b"])]
+        parts = [[("x", ["a"])], [("other", ["b"])]]
+        result = kr._compare_operand_trace(0, wide, parts)
+        self.assertFalse(result["trusted"])
+        self.assertEqual(
+            result["first_divergent"], {"operand": "<probe-error>", "position": -1}
+        )
+
+    def test_rejected_wide_tail_does_not_require_controls(self):
+        wide = [("x", ["a", "b", "c"])]
+        parts = [[("x", ["a"])], [("x", ["b"])]]
+        result = kr._compare_operand_trace(0, wide, parts)
+        self.assertTrue(result["trusted"])
+        self.assertIsNone(result["first_divergent"])
+
+    def test_wide_trace_shorter_than_controls_is_reported(self):
+        wide = [("x", ["a", "b"])]
+        parts = [
+            [("x", ["a"])],
+            [("x", ["b"])],
+            [("x", ["c"])],
+        ]
+        result = kr._compare_operand_trace(0, wide, parts)
+        self.assertFalse(result["trusted"])
+
+    def test_no_control_pass_is_reported(self):
+        result = kr._compare_operand_trace(0, [("x", ["a"])], [])
+        self.assertFalse(result["trusted"])
+
+    def test_operand_without_a_token_axis_must_match_every_position(self):
+        wide = [("weight", ["w"])]
+        self.assertIsNone(
+            kr._compare_operand_trace(
+                0, wide, [[("weight", ["w"])], [("weight", ["w"])]]
+            )["first_divergent"]
+        )
+        self.assertEqual(
+            kr._compare_operand_trace(
+                0, wide, [[("weight", ["w"])], [("weight", ["OTHER"])]]
+            )["first_divergent"],
+            {"operand": "weight", "position": 1},
+        )
+
+    def test_final_state_compares_last_against_last(self):
+        """The pass reports one state after all T positions; the controls
+        report one each, so only their last one is the comparable value."""
+        wide = [("kda.out.state_final", ["end"])]
+        parts = [
+            [("kda.out.state_final", ["mid"])],
+            [("kda.out.state_final", ["end"])],
+        ]
+        self.assertIsNone(
+            kr._compare_operand_trace(0, wide, parts)["first_divergent"]
+        )
+
+    def test_initial_state_compares_only_transaction_boundary(self):
+        wide = [("kda.in.initial_state", ["start"])]
+        parts = [
+            [("kda.in.initial_state", ["start"])],
+            [("kda.in.initial_state", ["evolved"])],
+        ]
+        result = kr._compare_operand_trace(0, wide, parts)
+        self.assertTrue(result["trusted"])
+        self.assertIsNone(result["first_divergent"])
+
+    def test_shortconv_cache_output_compares_last_against_last(self):
+        wide = [("self_attn.q_conv1d.out[1]", ["end"])]
+        parts = [
+            [("self_attn.q_conv1d.out[1]", ["mid"])],
+            [("self_attn.q_conv1d.out[1]", ["end"])],
+        ]
+        result = kr._compare_operand_trace(0, wide, parts)
+        self.assertTrue(result["trusted"])
+        self.assertIsNone(result["first_divergent"])
 
 
 if __name__ == "__main__":

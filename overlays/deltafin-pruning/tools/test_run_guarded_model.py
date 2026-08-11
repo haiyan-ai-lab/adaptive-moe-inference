@@ -19,6 +19,7 @@ sys.path.insert(0, str(RUNNER.parent))
 import run_guarded_model as guard  # noqa: E402
 
 MEMORY_MAX_BYTES = 96 * 1024**3
+MEMORY_MAX_100_BYTES = 100 * 1024**3
 MINIMUM_MEM_AVAILABLE_BYTES = 64 * 1024**3
 
 
@@ -103,6 +104,27 @@ class GuardedModelRunnerTests(unittest.TestCase):
             result = self.run_check(proc_root, cgroup_root, root / "guard.lock")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("resource guard passed", result.stderr)
+
+    def test_explicit_100_gib_memory_contract_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proc_root, cgroup_root = _write_resources(
+                root, memory_max=MEMORY_MAX_100_BYTES
+            )
+            with mock.patch.dict(
+                os.environ, {"K3_MEMORY_MAX_GIB": "100"}
+            ):
+                result = self.run_check(
+                    proc_root, cgroup_root, root / "guard.lock"
+                )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_memory_contract_rejects_unapproved_configuration(self):
+        with mock.patch.dict(os.environ, {"K3_MEMORY_MAX_GIB": "99"}):
+            with self.assertRaisesRegex(
+                guard.GuardFailure, "must be 96 or 100"
+            ):
+                guard._configured_memory_max_bytes()
 
     def test_missing_process_table_fails_closed_without_traceback(self):
         with tempfile.TemporaryDirectory() as tmp:
