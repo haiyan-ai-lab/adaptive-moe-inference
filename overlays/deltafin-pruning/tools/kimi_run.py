@@ -28,6 +28,7 @@ import packed_q8  # noqa: E402
 import quality_policy  # noqa: E402
 import routing_record as routing_records  # noqa: E402
 import structural_pruning_policy  # noqa: E402
+import row_exact_t  # noqa: E402
 import self_draft  # noqa: E402
 import w3_activation_capture  # noqa: E402
 import numpy as np
@@ -2062,7 +2063,20 @@ def moe_infer_lazy(self, x, topk_ids, topk_weight):
     return consume(raw)
 
 
-ml.KimiSparseMoeBlock.moe_infer = moe_infer_lazy
+def _moe_infer_routed(self, x, topk_ids, topk_weight):
+    """Run the routed path with the token-axis linear split suppressed.
+
+    Gathered expert inputs are ``[n_e, H]`` where ``n_e`` can equal T, so a
+    shape test cannot tell them apart from a flattened activation.  The routed
+    CUDA kernel already reduces each output element in a fixed order whatever
+    the row count, so splitting it would add launches without adding exactness
+    and would break the single expert-union fetch.
+    """
+    with row_exact_t.routed_expert_scope():
+        return moe_infer_lazy(self, x, topk_ids, topk_weight)
+
+
+ml.KimiSparseMoeBlock.moe_infer = _moe_infer_routed
 
 # Adaptive Top-K is pruning-worktree-only.  k3pkg/modeling_*.py is an ignored
 # shared generated symlink, so patch its gate here rather than modifying the
@@ -2221,15 +2235,20 @@ STRUCTURAL_RUNTIME = structural_pruning_runtime.install(
 # during prefill. See tools/spec_decode.py for the partial-accept rollback
 # argument (the crux) and the numerics-parity note.
 import spec_decode  # noqa: E402
+import spec_value_audit  # noqa: E402
 
 spec_decode.install(ml, lambda: _step_ctx["layer"],
                     conv_kernel_size=config.linear_attn_config["short_conv_kernel_size"],
                     compiled=attn_fast.COMPILE != "0")
+_SPEC_ACTIVE_LAYER_IDS = (
+    tuple(STRUCTURAL_PLAN.active_layers)
+    if STRUCTURAL_PLAN is not None else tuple(range(NL))
+)
 _EXPECTED_KDA_LAYER_IDS = tuple(
-    i for i in range(NL) if config.is_kda_layer(i)
+    i for i in _SPEC_ACTIVE_LAYER_IDS if config.is_kda_layer(i)
 )
 _EXPECTED_MLA_LAYER_IDS = tuple(
-    i for i in range(NL) if not config.is_kda_layer(i)
+    i for i in _SPEC_ACTIVE_LAYER_IDS if not config.is_kda_layer(i)
 )
 _SPEC_AUDIT_MODE = os.environ.get("K3_SPEC_AUDIT", "auto").strip().lower()
 if _SPEC_AUDIT_MODE not in {"auto", "0", "1", "false", "true", "off", "on"}:
@@ -2237,6 +2256,13 @@ if _SPEC_AUDIT_MODE not in {"auto", "0", "1", "false", "true", "off", "on"}:
 _SPEC_VERIFIER_EVENTS = []
 _SPEC_ORACLE = None
 _SPEC_EVIDENCE_ENABLED = False
+_SPEC_SKIP_FIRST_STEPS = int(
+    os.environ.get("K3_DSPARK_SKIP_FIRST_STEPS", "0")
+)
+_TRACE_LAYER_ENV = os.environ.get("K3_DSPARK_TRACE_LAYER")
+_TRACE_LAYER = (
+    int(_TRACE_LAYER_ENV) if _TRACE_LAYER_ENV not in (None, "") else None
+)
 _ENV_TRUE = {"1", "true", "on", "yes", "enabled"}
 _ENV_FALSE = {"0", "false", "off", "no", "disabled", ""}
 
@@ -2311,6 +2337,7 @@ def _spec_runtime_status(verifier_events=None):
         "depth": int(spec_decode.DEPTH),
         "rollback": str(spec_decode.ROLLBACK),
         "audit": _spec_audit_enabled(),
+        "value_audit": spec_value_audit.enabled(),
         "expected_kda_layers": len(_EXPECTED_KDA_LAYER_IDS),
         "expected_mla_layers": len(_EXPECTED_MLA_LAYER_IDS),
         "stats": dict(spec_decode.STATS),
@@ -2466,6 +2493,114 @@ def _load_spec_oracle(input_token_ids, *, chat, max_new):
         exactness_config=_spec_exactness_config(),
     )
     return runtime
+
+
+def _compare_operand_trace(layer, wide_trace, oracle_parts):
+    """Name the first (operand, token position) whose bits differ.
+
+    `wide_trace` holds one digest list per operand, indexed by token position.
+    `oracle_parts` holds one whole trace per control pass, each covering a
+    single position, so the k-th part supplies position k.
+
+    Fail-closed: an operand that cannot be paired is reported, not skipped.
+    Skipping made an unpaired operand read exactly like a matching one, which
+    is how two probe defects survived this comparator; a `first_divergent` of
+    None then meant "nothing differed" and "nothing was compared" alike.
+    """
+    wide_trace = list(wide_trace or ())
+    oracle_parts = [list(part) for part in (oracle_parts or ())]
+    errors = []
+    if not wide_trace:
+        errors.append("pass recorded no operands")
+    if not oracle_parts:
+        errors.append("no control pass to compare against")
+    wide_names = [name for name, _ in wide_trace]
+    for index, part in enumerate(oracle_parts):
+        names = [name for name, _ in part]
+        if names != wide_names:
+            errors.append(
+                f"control pass {index} recorded a different operand sequence"
+            )
+    merged = []
+    for index, (name, _rows) in enumerate(wide_trace):
+        rows = []
+        for part_index, part in enumerate(oracle_parts):
+            if index >= len(part) or part[index][0] != name:
+                continue
+            digests = part[index][1]
+            if len(digests) != 1:
+                errors.append(
+                    f"{name}: control pass {part_index} recorded "
+                    f"{len(digests)} positions, expected 1"
+                )
+                continue
+            rows.append(digests[0])
+        merged.append((name, rows))
+    first = None
+    for (name, wide_rows), (_, oracle_rows) in zip(wide_trace, merged):
+        if not wide_rows:
+            errors.append(f"{name}: pass recorded no digest")
+            continue
+        if len(oracle_rows) != len(oracle_parts):
+            errors.append(
+                f"{name}: paired {len(oracle_rows)} of "
+                f"{len(oracle_parts)} control passes"
+            )
+            continue
+        if name.endswith("_final") or (
+            name.endswith("_conv1d.out[1]")
+            and any(part in name for part in (".q_", ".k_", ".v_"))
+        ):
+            # The pass reports the state after all T positions; the controls
+            # report one state each, so their last one is the comparable value.
+            if wide_rows[-1] != oracle_rows[-1]:
+                first = {"operand": name, "position": len(oracle_rows) - 1}
+                break
+            continue
+        if name.endswith("initial_state"):
+            # A wide recurrent call receives one state at the transaction
+            # boundary.  Consecutive T=1 controls naturally receive an evolved
+            # state after position 0, so only the first control is comparable.
+            if wide_rows[0] != oracle_rows[0]:
+                first = {"operand": name, "position": 0}
+                break
+            continue
+        if len(wide_rows) == 1:
+            # No token axis: one value every control pass must agree with.
+            for position, row in enumerate(oracle_rows):
+                if row != wide_rows[0]:
+                    first = {"operand": name, "position": position}
+                    break
+        elif len(wide_rows) < len(oracle_rows):
+            errors.append(
+                f"{name}: pass recorded {len(wide_rows)} positions, "
+                f"controls recorded {len(oracle_rows)}"
+            )
+            continue
+        else:
+            # A partial accept rebuilds only the committed prefix.  Extra wide
+            # rows are rejected drafts and intentionally have no T=1 control.
+            for position, (lhs, rhs) in enumerate(
+                zip(wide_rows[:len(oracle_rows)], oracle_rows)
+            ):
+                if lhs != rhs:
+                    first = {"operand": name, "position": position}
+                    break
+        if first is not None:
+            break
+    if errors:
+        # A pairing this comparator could not complete certifies nothing --
+        # including any divergence it did find -- so surface the probe failure
+        # itself as the finding rather than a bit-level verdict.
+        first = {"operand": "<probe-error>", "position": -1}
+    return {
+        "layer": layer,
+        "first_divergent": first,
+        "trusted": not errors,
+        "probe_errors": errors,
+        "wide": wide_trace,
+        "oracle": merged,
+    }
 
 
 def _validate_spec_oracle_step(
@@ -3301,6 +3436,9 @@ def forward_pass(
     *,
     active_layer_ids=None,
     row_exact_batched=False,
+    target_tap_capture=None,
+    value_audit_capture=None,
+    token_exact=False,
 ):
     """hidden: [B, T, H] fp32. Returns logits [B, T, vocab]."""
     if hidden.ndim != 3 or hidden.shape[2] != H:
@@ -3345,6 +3483,20 @@ def forward_pass(
         raise ValueError("forward_pass active_layer_ids cannot be empty")
     if min(active_layers) < 0 or max(active_layers) >= NL:
         raise ValueError("forward_pass active layer is outside model range")
+    target_tap_layers = (
+        tuple(getattr(target_tap_capture, "layer_ids", ()))
+        if target_tap_capture is not None else ()
+    )
+    if target_tap_layers and not set(target_tap_layers).issubset(active_layers):
+        raise RuntimeError("DSpark target taps are not all active physical layers")
+    value_audit_layers = (
+        tuple(getattr(value_audit_capture, "layer_ids", ()))
+        if value_audit_capture is not None else ()
+    )
+    if value_audit_layers and set(value_audit_layers) != set(active_layers):
+        raise RuntimeError(
+            "value-audit layers must equal the active physical layer set"
+        )
     read_indices = (
         i for i, layer in enumerate(layers)
         if i in active_layers
@@ -3411,15 +3563,26 @@ def forward_pass(
         hidden_before = hidden.detach().clone() if (
             STRUCTURAL_RUNTIME is not None and STRUCTURAL_PLAN.calibration
         ) else None
+        trace_this_layer = _TRACE_LAYER is not None and i == _TRACE_LAYER
         with _row_exact_batch_ops(B, T, row_exact_batched):
-            hidden, block_residual = layer(
-                hidden,
-                attention_mask=mask,
-                position_ids=None,
-                past_key_values=cache,
-                use_cache=True,
-                block_residual=block_residual,
-            )
+            with row_exact_t.boundary_trace_scope(layer, trace_this_layer):
+                if trace_this_layer:
+                    # The operand trace previously hashed a second `embed()` call,
+                    # not the tensor this loop hands the layer.  Hash the real one,
+                    # and the layer's own output beside it, so a divergence that
+                    # appears only downstream is attributable to this layer.
+                    row_exact_t.note_digest("layer.in_hidden", hidden)
+                with row_exact_t.token_exact_ops(torch, B, T, token_exact):
+                    hidden, block_residual = layer(
+                        hidden, attention_mask=mask, position_ids=None,
+                        past_key_values=cache, use_cache=True,
+                        block_residual=block_residual)
+                if trace_this_layer:
+                    row_exact_t.note_digest("layer.out_hidden", hidden)
+        if target_tap_capture is not None and i in target_tap_layers:
+            target_tap_capture.capture(i, hidden)
+        if value_audit_capture is not None:
+            value_audit_capture.capture(i, hidden)
         if hidden_before is not None:
             STRUCTURAL_RUNTIME.record_layer_delta(i, hidden_before, hidden)
         if PROFILE and DEV.type in ("mps", "cuda"):
@@ -3690,6 +3853,7 @@ def _verify_draft_tokens_exact(
     record_spec_stats=False,
     evidence=None,
     verifier_events=None,
+    target_tap_owner=None,
 ):
     """Certify externally supplied drafts with the ordinary K3 target.
 
@@ -3705,8 +3869,10 @@ def _verify_draft_tokens_exact(
     falls back to ordinary T=1 decoding. Universal cross-tokenizer proposals
     use a narrow restore-and-rerun after any partial match: a deliberately wide
     MPS stress test proved that retaining a prefix computed inside a larger
-    batch can perturb a later greedy token. Full matches need no rollback and
-    keep the fast path.
+    batch can perturb a later greedy token. Native DSpark always treats its
+    wide pass as decision-only: production mode rebuilds KDA/ShortConv state
+    and truncates MLA to the committed prefix, while the slower diagnostic mode
+    replays every committed target input as T=1 against the mature P0 shape.
     """
     validated = []
     vocab_size = int(config.vocab_size)
@@ -3739,13 +3905,76 @@ def _verify_draft_tokens_exact(
         raise ValueError("remaining output budget must be positive")
     inputs = [int(pending), *drafts]
     rerun = spec_decode.ROLLBACK == "rerun"
-    safe_partial_rerun = rerun or source in {"uag", "self-draft"}
+    safe_partial_rerun = (
+        rerun
+        or source in {"uag", "self-draft", "native-dspark"}
+        or target_tap_owner is not None
+    )
+    combine_target_captures = getattr(
+        target_tap_owner, "combine_target_captures", None
+    )
+    prefix_target_capture = getattr(
+        target_tap_owner, "prefix_target_capture", None
+    )
+    target_commit_mode = getattr(
+        target_tap_owner, "target_commit_mode", None
+    )
+    sequential_target_commit = (
+        target_commit_mode == "sequential"
+        and callable(combine_target_captures)
+    )
+    replay_target_commit = (
+        target_commit_mode == "replay"
+        and callable(prefix_target_capture)
+    )
+    # row-exact-T keeps replay's single wide pass and its state reconstruction,
+    # and additionally restores the T=1 reduction shape for dense projections
+    # inside that pass.  The value audit localised the first divergence to
+    # physical layer 0 element [0,0,0] at 2.98e-8, and a GB10 probe showed a
+    # token-axis slice is bitwise identical to a native [1,1,K] call while the
+    # unsplit [1,T,K] call differs by up to 1.6e-4.
+    row_exact_target_commit = (
+        target_commit_mode == "row-exact-T"
+        and callable(prefix_target_capture)
+    )
+    # Diagnostic override: the value audit is only emitted by the sequential
+    # branch, so the token-axis split has to be switchable independently of the
+    # commit mode to answer "is the wide pass exact once projections are
+    # T=1-shaped?".  Does not change which state gets committed.
+    row_exact_pass = row_exact_target_commit or _env_flag("K3_ROW_EXACT_T")
+    # The wide pass runs chunk_kda while every committed T=1 step runs
+    # fused_recurrent_kda.  Forcing the recurrent kernel makes the pass use the
+    # same algorithm as the path it certifies.  Verify pass only, never prefill.
+    kda_recurrent_pass = (
+        row_exact_target_commit or _env_flag("K3_KDA_RECURRENT_T")
+    )
+    replay_oracle = (
+        _env_flag("K3_DSPARK_REPLAY_ORACLE")
+        and (replay_target_commit or row_exact_target_commit)
+    )
+    trace_layer = _TRACE_LAYER
+    if target_commit_mode not in {None, "replay", "sequential", "row-exact-T"}:
+        raise ValueError(f"unsupported target commit mode: {target_commit_mode}")
+    value_audit_enabled = spec_value_audit.enabled()
+    if value_audit_enabled and not (
+        source == "native-dspark"
+        and (sequential_target_commit or row_exact_target_commit)
+    ):
+        raise ValueError(
+            "K3_DSPARK_VALUE_AUDIT requires native-dspark with the "
+            "sequential or row-exact-T target commit"
+        )
+    if replay_target_commit or row_exact_target_commit:
+        safe_partial_rerun = False
+    if value_audit_enabled:
+        safe_partial_rerun = False
     audit_enabled = _spec_audit_enabled()
     evidence_enabled = bool(
         audit_enabled
         or evidence is not None
         or _SPEC_EVIDENCE_ENABLED
         or _SPEC_ORACLE is not None
+        or value_audit_enabled
     )
     event = None
     if evidence_enabled:
@@ -3764,6 +3993,7 @@ def _verify_draft_tokens_exact(
             "rollback_executed": "none",
             "capture_required": not safe_partial_rerun,
             "audit_enabled": audit_enabled,
+            "value_audit_enabled": value_audit_enabled,
         }
         if safe_partial_rerun:
             event["capture"] = {
@@ -3796,6 +4026,7 @@ def _verify_draft_tokens_exact(
         cache, expected_mla_layers=_EXPECTED_MLA_LAYER_IDS
     )
     replay_armed = False
+    target_capture = None
     try:
         if not safe_partial_rerun:
             if audit_enabled:
@@ -3803,9 +4034,63 @@ def _verify_draft_tokens_exact(
             else:
                 spec_decode.arm()
             replay_armed = True
-        logits = forward_pass(
-            layers, cache, embed(inputs), step=s, verbose=False
+        capture_factory = getattr(
+            target_tap_owner, "new_target_capture", None
         )
+        if callable(capture_factory):
+            target_capture = capture_factory(len(inputs))
+        target_tap_kwargs = (
+            {"target_tap_capture": target_capture}
+            if target_capture is not None else {}
+        )
+        wide_value_capture = (
+            spec_value_audit.LayerValueCapture(
+                len(inputs), _SPEC_ACTIVE_LAYER_IDS
+            )
+            if value_audit_enabled else None
+        )
+        value_audit_kwargs = (
+            {"value_audit_capture": wide_value_capture}
+            if wide_value_capture is not None else {}
+        )
+        if row_exact_pass or kda_recurrent_pass:
+            row_exact_t.reset()
+        if trace_layer is not None:
+            spec_decode.trace_enable(trace_layer, len(inputs))
+            row_exact_t.trace_linear(0, len(inputs))
+        with row_exact_t.kda_recurrent_scope(ml, kda_recurrent_pass), \
+                row_exact_t.mla_attention_exact_scope(
+                    torch, ml, len(inputs), row_exact_pass
+                ), \
+                row_exact_t.attn_res_exact_scope(
+                    torch, ml, len(inputs), row_exact_pass
+                ), \
+                row_exact_t.norm_exact_scope(
+                    torch, ml, len(inputs), row_exact_pass
+                ), \
+                row_exact_t.norm_trace_scope(ml, trace_layer is not None):
+            logits = forward_pass(
+                layers,
+                cache,
+                embed(inputs),
+                step=s,
+                verbose=False,
+                token_exact=row_exact_pass,
+                **target_tap_kwargs,
+                **value_audit_kwargs,
+            )
+        wide_trace = (
+            (spec_decode.trace_take() + row_exact_t.linear_trace_take())
+            if trace_layer is not None else None
+        )
+        if kda_recurrent_pass and event is not None:
+            event["kda_recurrent_t"] = row_exact_t.status()["kda_recurrent_calls"]
+        if row_exact_pass:
+            # Fail closed: an unsplit projection means the pass was not
+            # T=1-shaped after all, so its state must not be committed.
+            row_exact_t.assert_pass_invariants(len(inputs))
+            if event is not None:
+                event["row_exact_t"] = row_exact_t.status()
         if replay_armed and audit_enabled:
             event["capture"] = spec_decode.audit_capture(
                 expected_layers=_EXPECTED_KDA_LAYER_IDS,
@@ -3848,7 +4133,208 @@ def _verify_draft_tokens_exact(
             else:
                 event["rollback_reason"] = "partial_accept"
 
-        if keep < len(inputs):
+        if replay_target_commit or row_exact_target_commit:
+            # A full draft accept certifies token decisions only.  It does not
+            # prove the wide pass left the same cache values as the mature T=1
+            # path.  Both replay modes therefore rebuild on every transaction;
+            # a future approximate-fast profile must be a separately named
+            # contract and must not silently weaken this exactness path.
+            replay_telemetry = (
+                spec_decode.rollback_replay(
+                    cache,
+                    keep,
+                    mla_len,
+                    expected_mla_layers=_EXPECTED_MLA_LAYER_IDS,
+                    expected_kda_layers=_EXPECTED_KDA_LAYER_IDS,
+                )
+                if audit_enabled
+                else spec_decode.rollback_replay(cache, keep, mla_len)
+            )
+            if event is not None:
+                event["rollback_executed"] = (
+                    "state-replay" if replay_target_commit
+                    else "row-exact-T-replay"
+                )
+                event["state_exactness"] = "rebuilt"
+                event["replay"] = replay_telemetry
+            target_capture = prefix_target_capture(target_capture, keep)
+            if replay_oracle:
+                # Diagnostic: commit the replayed state as usual, then rebuild
+                # the same prefix with real T=1 passes and report where the two
+                # disagree.  This separates a wrong decision (the wide pass
+                # chose a different token) from a wrong state (the decision was
+                # right but rollback_replay rebuilt the cache differently).
+                replay_digests = spec_value_audit.cache_digests(
+                    cache, _EXPECTED_KDA_LAYER_IDS, _EXPECTED_MLA_LAYER_IDS
+                )
+                replay_snap = snapshot_states(
+                    cache, expected_mla_layers=_EXPECTED_MLA_LAYER_IDS
+                )
+                spec_decode.release()
+                replay_armed = False
+                restore_states(cache, snap)
+                oracle_ids = []
+                oracle_parts = []
+                if trace_layer is not None:
+                    spec_decode.trace_enable(trace_layer, 1)
+                    row_exact_t.trace_linear(0, 1)
+                for committed_input in [int(pending), *new[:-1]]:
+                    with row_exact_t.norm_trace_scope(
+                        ml, trace_layer is not None
+                    ):
+                        oracle_logits = forward_pass(
+                            layers,
+                            cache,
+                            embed([committed_input]),
+                            step=s,
+                            verbose=False,
+                        )
+                    oracle_ids.append(
+                        int(oracle_logits[0].argmax(-1).tolist()[0])
+                    )
+                    if trace_layer is not None:
+                        # One control pass per committed position: its single
+                        # row is the wide pass's row at the same index.
+                        oracle_parts.append(
+                            spec_decode.trace_take()
+                            + row_exact_t.linear_trace_take()
+                        )
+                        row_exact_t.trace_linear(0, 1)
+                oracle_digests = spec_value_audit.cache_digests(
+                    cache, _EXPECTED_KDA_LAYER_IDS, _EXPECTED_MLA_LAYER_IDS
+                )
+                restore_states(cache, replay_snap)
+                if event is not None:
+                    event["replay_oracle"] = {
+                        "decisions_match": oracle_ids == list(new),
+                        "oracle_argmax_ids": oracle_ids,
+                        "committed_ids": list(new),
+                        "cache": spec_value_audit.compare_cache_digests(
+                            replay_digests, oracle_digests
+                        ),
+                    }
+                    if trace_layer is not None:
+                        event["replay_oracle"]["operand_trace"] = (
+                            _compare_operand_trace(
+                                trace_layer, wide_trace, oracle_parts
+                            )
+                        )
+        elif sequential_target_commit:
+            if audit_enabled:
+                event["cache_after_verify"] = spec_decode.audit_cache(
+                    cache,
+                    mla_len=mla_len,
+                    keep=len(inputs),
+                    expected_mla_layers=_EXPECTED_MLA_LAYER_IDS,
+                    expected_kda_layers=_EXPECTED_KDA_LAYER_IDS,
+                    phase=f"{source}-sequential-wide",
+                )
+            replay_cache_digests = None
+            if value_audit_enabled:
+                value_replay = spec_decode.rollback_replay(
+                    cache,
+                    keep,
+                    mla_len,
+                    expected_mla_layers=_EXPECTED_MLA_LAYER_IDS,
+                    expected_kda_layers=_EXPECTED_KDA_LAYER_IDS,
+                )
+                replay_cache_digests = spec_value_audit.cache_digests(
+                    cache,
+                    _EXPECTED_KDA_LAYER_IDS,
+                    _EXPECTED_MLA_LAYER_IDS,
+                )
+                if event is not None:
+                    event["value_audit_replay"] = value_replay
+                spec_decode.release()
+                replay_armed = False
+            restore_states(cache, snap)
+            if audit_enabled:
+                event["cache_restored"] = spec_decode.audit_cache(
+                    cache,
+                    mla_len=mla_len,
+                    keep=0,
+                    expected_mla_layers=_EXPECTED_MLA_LAYER_IDS,
+                    expected_kda_layers=_EXPECTED_KDA_LAYER_IDS,
+                    phase=f"{source}-sequential-restored",
+                )
+            spec_decode.STATS["reruns"] += 1
+            if event is not None:
+                event["rollback_executed"] = "sequential-rerun"
+            if target_capture is not None:
+                target_capture.discard()
+            sequential_captures = []
+            sequential_value_captures = []
+            sequential_logits = []
+            rerun_ids = []
+            committed_inputs = [int(pending), *new[:-1]]
+            for committed_input in committed_inputs:
+                capture = capture_factory(1)
+                value_capture = (
+                    spec_value_audit.LayerValueCapture(
+                        1, _SPEC_ACTIVE_LAYER_IDS
+                    )
+                    if value_audit_enabled else None
+                )
+                value_kwargs = (
+                    {"value_audit_capture": value_capture}
+                    if value_capture is not None else {}
+                )
+                rerun_logits = forward_pass(
+                    layers,
+                    cache,
+                    embed([committed_input]),
+                    step=s,
+                    verbose=False,
+                    target_tap_capture=capture,
+                    **value_kwargs,
+                )
+                row_ids = [
+                    int(token)
+                    for token in rerun_logits[0].argmax(-1).tolist()
+                ]
+                if len(row_ids) != 1:
+                    raise RuntimeError(
+                        f"{source} sequential rerun returned "
+                        f"{len(row_ids)} rows"
+                    )
+                rerun_ids.append(row_ids[0])
+                sequential_captures.append(capture)
+                if value_capture is not None:
+                    sequential_value_captures.append(value_capture)
+                    sequential_logits.append(
+                        rerun_logits.detach().to("cpu").contiguous()
+                    )
+            if event is not None:
+                event["rerun_argmax_ids"] = list(rerun_ids)
+            if rerun_ids != new:
+                raise RuntimeError(
+                    f"{source} sequential rerun changed verifier decisions"
+                )
+            if value_audit_enabled:
+                sequential_cache_digests = spec_value_audit.cache_digests(
+                    cache,
+                    _EXPECTED_KDA_LAYER_IDS,
+                    _EXPECTED_MLA_LAYER_IDS,
+                )
+                sequential_values = spec_value_audit.combine_layer_captures(
+                    sequential_value_captures
+                )
+                event["value_audit"] = {
+                    "schema": "deltafin.spec-value-audit.v1",
+                    "committed_inputs": len(committed_inputs),
+                    "layers": spec_value_audit.compare_layer_captures(
+                        wide_value_capture, sequential_values
+                    ),
+                    "logits": spec_value_audit.compare_logits(
+                        logits[:, :len(committed_inputs)],
+                        torch.cat(sequential_logits, dim=1),
+                    ),
+                    "cache": spec_value_audit.compare_cache_digests(
+                        replay_cache_digests, sequential_cache_digests
+                    ),
+                }
+            target_capture = combine_target_captures(sequential_captures)
+        elif keep < len(inputs):
             if safe_partial_rerun:
                 if audit_enabled:
                     event["cache_after_verify"] = spec_decode.audit_cache(
@@ -3878,12 +4364,20 @@ def _verify_draft_tokens_exact(
                 spec_decode.STATS["reruns"] += 1
                 if event is not None:
                     event["rollback_executed"] = "rerun"
+                if target_capture is not None:
+                    target_capture.discard()
+                    target_capture = capture_factory(len(new))
+                target_tap_kwargs = (
+                    {"target_tap_capture": target_capture}
+                    if target_capture is not None else {}
+                )
                 rerun_logits = forward_pass(
                     layers,
                     cache,
                     embed([int(pending), *new[:-1]]),
                     step=s,
                     verbose=False,
+                    **target_tap_kwargs,
                 )
                 rerun_ids = [
                     int(token)
@@ -3918,6 +4412,22 @@ def _verify_draft_tokens_exact(
                 expected_mla_layers=_EXPECTED_MLA_LAYER_IDS,
                 expected_kda_layers=_EXPECTED_KDA_LAYER_IDS,
                 phase=f"{source}-committed",
+            )
+        stage_verified = getattr(
+            target_tap_owner, "stage_verified_target", None
+        )
+        if callable(stage_verified):
+            if target_capture is None:
+                raise RuntimeError("DSpark verifier did not capture target taps")
+            stage_verified(
+                accepted=min(accepted, len(new)),
+                drafts=drafts,
+                emitted=new,
+                committed_input_ids=[int(pending), *new[:-1]],
+                rows=target_capture,
+                verifier_seconds=(
+                    time.perf_counter_ns() - verifier_started_ns
+                ) / 1_000_000_000,
             )
     except BaseException as exc:
         if event is not None:
@@ -4077,7 +4587,7 @@ def _generation_runtime(fn):
 
 
 @_generation_runtime
-def generate(
+def _generate(
     layers,
     cache,
     embed,
@@ -4150,6 +4660,42 @@ def generate(
         else:
             print(message, flush=True)
 
+    drafter_lifecycle = universal_drafter
+    target_tap_owner = (
+        universal_drafter
+        if (
+            spec
+            and callable(getattr(
+                universal_drafter, "new_target_capture", None
+            ))
+        )
+        else None
+    )
+    if target_tap_owner is not None and prefilled_tokens:
+        notice(
+            "[native-dspark] prefix-cache target rows are unavailable; "
+            "using target-only decode for this request"
+        )
+        universal_drafter = None
+        target_tap_owner = None
+
+    drafter_finished = False
+
+    def finish_drafter():
+        nonlocal drafter_finished
+        if drafter_finished:
+            return
+        drafter_finished = True
+        finish = getattr(drafter_lifecycle, "finish_request", None)
+        if callable(finish):
+            try:
+                finish()
+            except Exception as exc:
+                notice(
+                    "[native-dspark] request cleanup failed safely "
+                    f"({type(exc).__name__}: {exc})"
+                )
+
     # Speculation needs the complete prompt+output history. Keep one private
     # rolling list instead of rebuilding ``ids + generated`` every pass, but
     # do not add even this one copy to the ordinary non-speculative path.
@@ -4164,13 +4710,33 @@ def generate(
 
     _step_ctx["step"] = 0
     prefill_ids = ids[prefilled_tokens:]
+    prefill_capture = (
+        target_tap_owner.new_target_capture(len(prefill_ids))
+        if target_tap_owner is not None else None
+    )
+    prefill_tap_kwargs = (
+        {"target_tap_capture": prefill_capture}
+        if prefill_capture is not None else {}
+    )
     logits = forward_pass(
         layers,
         cache,
         embed(prefill_ids),
         step=0,
         verbose=verbose_prefill,
+        **prefill_tap_kwargs,
     )
+    if target_tap_owner is not None:
+        try:
+            target_tap_owner.prime_target_context(ids, prefill_capture)
+        except Exception as exc:
+            target_tap_owner.failures += 1
+            notice(
+                "[native-dspark] target prefill priming failed safely "
+                f"({type(exc).__name__}: {exc}); using target-only decode"
+            )
+            universal_drafter = None
+            target_tap_owner = None
     first = int(logits[0, -1].argmax())
     if exact_spec_case is not None:
         _validate_spec_oracle_prefix(exact_spec_case, [first])
@@ -4180,6 +4746,7 @@ def generate(
             _validate_spec_oracle_completion(
                 exact_spec_case, generated, oracle_tail_index
             )
+        finish_drafter()
         return generated
     for _k in EXPERT_SEL:      # the union factor that matters is the decode one
         EXPERT_SEL[_k] = 0
@@ -4188,6 +4755,7 @@ def generate(
             _validate_spec_oracle_completion(
                 exact_spec_case, generated, oracle_tail_index
             )
+        finish_drafter()
         return generated
     s = 1
     uag_active = bool(
@@ -4245,7 +4813,9 @@ def generate(
     prefetch_enabled = (
         not PREAD and os.environ.get("K3_PREFETCH", "1") == "1"
     )
+    decode_steps_taken = 0
     while len(generated) < max_new:
+        decode_steps_taken += 1
         _step_ctx["step"] = s
         if prefetch_enabled:
             prefetch_prev_token()
@@ -4258,7 +4828,13 @@ def generate(
             else None
         )
         remaining = max_new - len(generated)
-        if uag_active and remaining >= 2:
+        # A positive skip count leaves the corresponding early decode steps on
+        # the plain T=1 path.  The qualified profile uses zero and speculates
+        # immediately; this knob remains available for warm-up diagnostics.
+        uag_active_this_step = (
+            uag_active and decode_steps_taken > _SPEC_SKIP_FIRST_STEPS
+        )
+        if uag_active_this_step and remaining >= 2:
             width = min(remaining - 1, uag_width)
             draft_phase = None
             proposal_source = str(
@@ -4281,10 +4857,20 @@ def generate(
                 if not drafts and not confidence_skip:
                     raise RuntimeError("assistant proposed no target tokens")
             except Exception as exc:
+                record_failure = getattr(
+                    universal_drafter, "record_failure", None
+                )
+                if callable(record_failure):
+                    record_failure()
                 abort = getattr(universal_drafter, "abort_proposal", None)
                 if callable(abort):
                     abort()
-                elif not getattr(universal_drafter, "is_self_draft", False):
+                elif (
+                    not callable(record_failure)
+                    and not getattr(
+                        universal_drafter, "is_self_draft", False
+                    )
+                ):
                     universal_drafter.failures += 1
                 uag_active = False
                 notice(
@@ -4329,16 +4915,22 @@ def generate(
                             source=proposal_source,
                             evidence=step_evidence,
                             verifier_events=verifier_events,
+                            target_tap_owner=universal_drafter,
                         )
                     except ExactVerifierRestoreError:
                         raise
                     except Exception as exc:
+                        record_failure = getattr(
+                            universal_drafter, "record_failure", None
+                        )
+                        if callable(record_failure):
+                            record_failure()
                         abort = getattr(
                             universal_drafter, "abort_proposal", None
                         )
                         if callable(abort):
                             abort()
-                        else:
+                        elif not callable(record_failure):
                             universal_drafter.failures += 1
                         uag_active = False
                         notice(
@@ -4364,11 +4956,22 @@ def generate(
                                 universal_drafter, "commit_verified", None
                             )
                             if callable(commit):
-                                commit(accepted, drafts, new)
+                                draft_decision = commit(
+                                    accepted, drafts, new
+                                )
                             else:
                                 universal_drafter.record_verified(
                                     accepted, len(new)
                                 )
+                                draft_decision = None
+                            if (
+                                isinstance(draft_decision, dict)
+                                and draft_decision.get(
+                                    "proposals_enabled"
+                                ) is False
+                            ):
+                                uag_active = False
+                                tag += " runtime-disabled"
                             if step_evidence is not None and draft_phase:
                                 step_evidence["draft_phase"] = draft_phase
                             if verifier_events and draft_phase:
@@ -4409,12 +5012,17 @@ def generate(
                                     min(uag_max_drafts, 2 * accepted),
                                 )
                         except Exception as exc:
+                            record_failure = getattr(
+                                universal_drafter, "record_failure", None
+                            )
+                            if callable(record_failure):
+                                record_failure()
                             abort = getattr(
                                 universal_drafter, "abort_proposal", None
                             )
                             if callable(abort):
                                 abort()
-                            else:
+                            elif not callable(record_failure):
                                 universal_drafter.failures += 1
                             uag_active = False
                             tag += " bookkeeping-off"
@@ -4530,7 +5138,65 @@ def generate(
         _validate_spec_oracle_completion(
             exact_spec_case, generated, oracle_tail_index
         )
+    finish_drafter()
     return generated
+
+
+def generate(
+    layers,
+    cache,
+    embed,
+    ids,
+    max_new,
+    spec=None,
+    on_token=None,
+    verbose_prefill=False,
+    log=None,
+    universal_drafter=None,
+    on_notice=None,
+    exact_spec_case=None,
+    on_step_evidence=None,
+    verifier_events=None,
+    stop_token_ids=None,
+    prefilled_tokens=0,
+):
+    """Public generation entrypoint with fail-safe drafter cleanup."""
+    try:
+        return _generate(
+            layers,
+            cache,
+            embed,
+            ids,
+            max_new,
+            spec=spec,
+            on_token=on_token,
+            verbose_prefill=verbose_prefill,
+            log=log,
+            universal_drafter=universal_drafter,
+            on_notice=on_notice,
+            exact_spec_case=exact_spec_case,
+            on_step_evidence=on_step_evidence,
+            verifier_events=verifier_events,
+            stop_token_ids=stop_token_ids,
+            prefilled_tokens=prefilled_tokens,
+        )
+    except BaseException:
+        finish = getattr(universal_drafter, "finish_request", None)
+        if callable(finish):
+            try:
+                finish()
+            except Exception as cleanup_error:
+                message = (
+                    "[native-dspark] request cleanup failed safely "
+                    f"({type(cleanup_error).__name__}: {cleanup_error})"
+                )
+                try:
+                    on_notice(message) if on_notice is not None else print(
+                        message, flush=True
+                    )
+                except Exception:
+                    pass
+        raise
 
 
 TOTAL_EXPERTS = 82432
@@ -4706,15 +5372,25 @@ def main():
         ids, chat=args.chat, max_new=max_new
     )
     self_draft_config = _self_draft_config()
-    if self_draft_config is not None and universal_draft.requested():
+    uag_mode = os.environ.get("K3_UAG_DRAFT", "auto").strip().lower()
+    native_dspark_requested = uag_mode == "native-dspark"
+    if self_draft_config is not None and (
+        native_dspark_requested or universal_draft.requested()
+    ):
         raise ValueError(
             "K3_SELF_DRAFT_LAYERS and K3_UAG_DRAFT cannot be enabled together"
         )
-    universal_drafter = (
-        None
-        if _SPEC_ORACLE is not None or self_draft_config is not None
-        else universal_draft.load_local_drafter(ROOT, tok, DEV)
-    )
+    if _SPEC_ORACLE is not None or self_draft_config is not None:
+        universal_drafter = None
+    elif native_dspark_requested:
+        if DEV.type != "cuda":
+            raise RuntimeError("native-dspark P1 currently requires CUDA")
+        import dspark_draft
+        universal_drafter = dspark_draft.NativeDSparkDrafter.from_environment(
+            ROOT
+        )
+    else:
+        universal_drafter = universal_draft.load_local_drafter(ROOT, tok, DEV)
     run_started_ns = time.perf_counter_ns()
     events.emit(
         "run_start",
@@ -4741,7 +5417,9 @@ def main():
             "int8_shared_stage_sync": _INT8_SHARED_STAGE_SYNC_MODE,
             "int8_lm_head_requested": _INT8_LM_HEAD_REQUESTED,
             "int8_lm_head_eligible": INT8_LM_HEAD,
-            "universal_draft_requested": universal_draft.requested(),
+            "universal_draft_requested": bool(
+                native_dspark_requested or universal_draft.requested()
+            ),
             "universal_draft_loaded": universal_drafter is not None,
             "self_draft_requested": self_draft_config is not None,
             "self_draft": (

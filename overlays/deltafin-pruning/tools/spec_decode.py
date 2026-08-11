@@ -96,6 +96,59 @@ import os
 
 import torch
 
+import row_exact_t
+
+# Layer-0 operand trace.  Every projection, the depthwise convolutions and the
+# KDA recurrence have each been shown token-shape exact in isolation, yet the
+# rebuilt layer-0 state still differs from the T=1 state by about 1.5e-8.  This
+# records a digest of each operand at token position 0 so the surviving
+# operator can be named from evidence instead of inferred.
+TRACE_LAYER = None
+TRACE_TOKENS = 1
+TRACE = []
+
+
+def trace_enable(layer_index, tokens=1):
+    global TRACE_LAYER, TRACE_TOKENS
+    TRACE_LAYER = None if layer_index is None else int(layer_index)
+    TRACE_TOKENS = max(1, int(tokens))
+    TRACE.clear()
+
+
+def _trace_digest(name, tensor):
+    """One digest per token position, so a divergence past position 0 is visible.
+
+    Hashing only ``[:, :1]`` proved layer 0's first position exact while the
+    committed state stayed wrong -- the residual can only be at later positions,
+    which that view cannot see.
+    """
+    if TRACE_LAYER is None or not torch.is_tensor(tensor):
+        return
+    TRACE.append((name, row_digests(tensor, TRACE_TOKENS)))
+
+
+def row_digests(tensor, tokens):
+    """Digest each token row, or the whole tensor when it has no token axis."""
+    if tensor.ndim >= 3 and int(tensor.shape[1]) == tokens:
+        return [
+            _hash_tensor(tensor[:, t:t + 1].contiguous())
+            for t in range(tokens)
+        ]
+    return [_hash_tensor(tensor.contiguous())]
+
+
+def _hash_tensor(t):
+    import hashlib
+    return hashlib.sha256(
+        t.detach().to("cpu", torch.float32).contiguous().numpy().tobytes()
+    ).hexdigest()[:16]
+
+
+def trace_take():
+    rows = list(TRACE)
+    TRACE.clear()
+    return rows
+
 DEPTH = max(1, min(8, int(os.environ.get("K3_SPEC_DEPTH", "1"))))
 ADAPT = os.environ.get("K3_SPEC_ADAPT", "0") == "1"
 ROLLBACK = os.environ.get("K3_SPEC_ROLLBACK", "rerun").lower()
@@ -270,13 +323,29 @@ def describe():
 
 # --- capture ------------------------------------------------------------------
 class _Rec:
-    __slots__ = ("fn", "kw", "conv", "kernel_calls")
+    __slots__ = ("fn", "kw", "conv", "kernel_calls", "token_exact")
 
     def __init__(self):
         self.fn = None
         self.kw = None
         self.conv = []      # [(x, pre_cache)] in call order: q, k, v
         self.kernel_calls = 0
+        # True when the pass ran the recurrence one token at a time; the replay
+        # has to reproduce that or it rebuilds a state the pass never had.
+        self.token_exact = False
+
+
+def _freeze_capture(value):
+    """Own replay operands at the transaction boundary.
+
+    A shallow reference is not a replay record: the verifier may retain a view
+    whose owner is reused or modified later in the layer.  Replay runs after
+    the complete wide pass, so every tensor it depends on must be independent
+    of subsequent computation.
+    """
+    if torch.is_tensor(value):
+        return value.detach().clone()
+    return value
 
 
 def arm(expected_layers=None):
@@ -459,6 +528,15 @@ def install(ml, layer_idx_fn, conv_kernel_size=4, compiled=False):
     def _wrap_kernel(orig):
         def kernel(*a, **kw):
             if _CAP is None:               # capture disarmed
+                # The trace has to survive a disarmed capture: the oracle's
+                # T=1 control passes run with capture released.
+                if TRACE_LAYER is not None and not a and _layer_idx() == TRACE_LAYER:
+                    out = orig(*a, **kw)
+                    for name in ("q", "k", "v", "g", "beta", "initial_state"):
+                        _trace_digest("kda.in." + name, kw.get(name))
+                    _trace_digest("kda.out.o", out[0])
+                    _trace_digest("kda.out.state_final", out[1])
+                    return out
                 return orig(*a, **kw)      # -> byte-for-byte the shipped path
             if a:
                 # A positional call would leave nothing to replay from and the
@@ -466,10 +544,28 @@ def install(ml, layer_idx_fn, conv_kernel_size=4, compiled=False):
                 # modeling code calls these keyword-only; fail loudly if not.
                 raise RuntimeError("spec_decode: KDA kernel called positionally "
                                    "during a speculative pass; cannot capture")
-            rec = _CAP.setdefault(_layer_idx(), _Rec())
+            li = _layer_idx()
+            rec = _CAP.setdefault(li, _Rec())
             rec.kernel_calls += 1
-            rec.fn, rec.kw = orig, dict(kw)
-            return _run(orig, kw)
+            rec.fn = orig
+            rec.kw = {
+                name: _freeze_capture(value) for name, value in kw.items()
+            }
+            split = (
+                row_exact_t.shortconv_split_active()
+                and torch.is_tensor(kw.get("q"))
+                and int(kw["q"].shape[1]) > 1
+            )
+            rec.token_exact = split
+            out = _kda_token_exact(orig, kw) if split else _run(orig, kw)
+            if TRACE_LAYER is not None and li == TRACE_LAYER:
+                for name in ("q", "k", "v", "g", "beta", "initial_state"):
+                    _trace_digest("kda.in." + name, kw.get(name))
+                _trace_digest("kda.out.o", out[0])
+                # The recurrent state is what `cache.first_mismatch` compares,
+                # and nothing traced it until now.
+                _trace_digest("kda.out.state_final", out[1])
+            return out
         return kernel
 
     ml.chunk_kda = _wrap_kernel(ml.chunk_kda)
@@ -478,14 +574,103 @@ def install(ml, layer_idx_fn, conv_kernel_size=4, compiled=False):
     _orig_sc = ml.ShortConvolution.forward
 
     def sc_forward(self, *a, **kw):
+        x = kw.get("x", a[0] if a else None)
+        pre = kw.get("cache", a[3] if len(a) > 3 else None)
         if _CAP is not None:
-            x = kw.get("x", a[0] if a else None)
-            pre = kw.get("cache", a[3] if len(a) > 3 else None)
             rec = _CAP.setdefault(_layer_idx(), _Rec())
-            rec.conv.append((x, pre))
-        return _orig_sc(self, *a, **kw)
+            rec.conv.append((_freeze_capture(x), _freeze_capture(pre)))
+        li = _layer_idx()
+        if row_exact_t.shortconv_split_active():
+            split = _sc_forward_token_exact(_orig_sc, self, x, pre, a, kw)
+            if split is not None:
+                if TRACE_LAYER is not None and li == TRACE_LAYER:
+                    _trace_digest("shortconv.in", x)
+                    _trace_digest("shortconv.out", split[0])
+                return split
+        out = _orig_sc(self, *a, **kw)
+        if TRACE_LAYER is not None and li == TRACE_LAYER:
+            _trace_digest("shortconv.in", x)
+            _trace_digest("shortconv.out", out[0])
+        return out
 
     ml.ShortConvolution.forward = sc_forward
+
+
+def _kda_token_exact(orig, kw):
+    """Run the recurrence one token position at a time, chaining the state.
+
+    `_kda_core` is a sequential loop, but the per-position transforms it applies
+    first -- the q/k l2 normalisation above all -- reduce over tensors whose
+    outer shape carries T.  Position 0's output already matched the T=1 control
+    once the layer's own normalisations were split; the committed state also
+    depends on positions 1..T-1, which is where this closes the remaining gap.
+
+    Mathematically identical by construction: the same kernel, the same order,
+    the same initial state, only the launch shape pinned to T=1.
+    """
+    tokens = int(kw["q"].shape[1])
+    state = kw.get("initial_state")
+    outputs = []
+    for t in range(tokens):
+        step = dict(kw)
+        for name in ("q", "k", "v", "g", "beta"):
+            value = kw.get(name)
+            if torch.is_tensor(value):
+                step[name] = value[:, t:t + 1].contiguous()
+        step["initial_state"] = state
+        step["output_final_state"] = True
+        out, state = orig(**step)
+        outputs.append(out)
+    row_exact_t.note_kda_split(tokens)
+    return torch.cat(outputs, dim=1), state
+
+
+def _sc_forward_token_exact(orig, module, x, pre, a, kw):
+    """Run one wide ShortConvolution call as T rolling one-token calls.
+
+    ``(windows * weight).sum(-1)`` reduces an unfold view whose outer shape
+    carries T, and a GB10 probe measured position 0 differing from the native
+    T=1 call by up to 9.54e-7 at widths 2 and 3.  Feeding one token at a time
+    reproduces the T=1 shape exactly, and it also lands on the ``mulsum``
+    branch by construction, since that branch's own width gate is ``T <= 1``.
+
+    The capture above already recorded this as a single convolution, so the
+    ``len(rec.conv) == 3`` contract in ``audit_capture`` still holds.
+
+    Returns ``None`` when the call does not match the decode-time contract, so
+    the caller falls back to the original one-shot path rather than guessing.
+    """
+    if not torch.is_tensor(x) or not torch.is_tensor(pre) or x.ndim != 3:
+        return None
+    tokens = int(x.shape[1])
+    if tokens <= 1:
+        return None
+    residual = kw.get("residual", a[1] if len(a) > 1 else None)
+    mask = kw.get("mask", a[2] if len(a) > 2 else None)
+    cu_seqlens = kw.get("cu_seqlens", a[5] if len(a) > 5 else None)
+    if residual is not None or mask is not None or cu_seqlens is not None:
+        return None
+    want_final = bool(kw.get("output_final_state",
+                            a[4] if len(a) > 4 else False))
+    extra = {k: v for k, v in kw.items()
+             if k not in ("x", "residual", "mask", "cache",
+                          "output_final_state", "cu_seqlens")}
+    state = pre
+    outputs = []
+    for t in range(tokens):
+        y, state = orig(
+            module,
+            x=x[:, t:t + 1].contiguous(),
+            residual=None,
+            mask=None,
+            cache=state,
+            output_final_state=True,
+            cu_seqlens=None,
+            **extra,
+        )
+        outputs.append(y)
+    row_exact_t.note_shortconv_split(tokens)
+    return torch.cat(outputs, dim=1), (state if want_final else None)
 
 
 def _run(fn, kw):
@@ -910,7 +1095,10 @@ def _replay_layer(rec, keep):
         if torch.is_tensor(t):
             kw[name] = t[:, :keep]
     kw["output_final_state"] = True
-    _, S = _run(rec.fn, kw)
+    if rec.token_exact and keep > 1:
+        _, S = _kda_token_exact(rec.fn, kw)
+    else:
+        _, S = _run(rec.fn, kw)
     convs = []
     for x, pre in rec.conv:
         B, T, D = x.shape
@@ -994,6 +1182,9 @@ def rollback_replay(
             f"layer {li}: captured {len(rec.conv)} short-conv calls, expected "
             f"q/k/v — refusing to roll back a state I cannot rebuild")
         S, convs = _replay_layer(rec, keep)
+        if TRACE_LAYER is not None and li == TRACE_LAYER:
+            # Does the rebuilt state equal the one the pass itself computed?
+            _trace_digest("replay.state_final", S)
         cache.recurrent_states[li] = S
         cache.conv_states[li] = convs
     STATS["replays"] += 1
