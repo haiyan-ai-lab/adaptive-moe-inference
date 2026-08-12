@@ -13,7 +13,7 @@ This tool never imports or launches Kimi K3.  It reads existing, complete
 
 Every timed H2D is complete before its source can be overwritten.  File,
 host-source, and device-roundtrip SHA-256 checks gate timing.  The benchmark
-refuses to overlap the Deltafin verifier, K3 inference, or protected audio
+refuses to overlap the Deltafin verifier, K3 inference, or protected workload
 generation.
 """
 

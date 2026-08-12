@@ -16,8 +16,8 @@ class PruneTopKChatQualitySmokeTests(unittest.TestCase):
         self.assertIn("--max-new \"$max_new\"", SOURCE)
         self.assertNotIn("K3_REQUIRE_EXACT_FULL_MOE=1", SOURCE)
 
-    def test_keeps_resource_and_audio_gates(self):
-        self.assertIn("protected MusicGen", SOURCE)
+    def test_keeps_resource_and_protected_workload_gates(self):
+        self.assertIn("protected workload", SOURCE)
         self.assertIn("MemAvailable below 64 GiB", SOURCE)
         self.assertIn("K3_REQUIRE_NO_SYSTEM_SWAP_GROWTH=1", SOURCE)
 

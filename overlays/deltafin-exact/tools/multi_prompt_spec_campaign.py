@@ -575,7 +575,7 @@ def build_plan(
             "memory_swap_max_bytes": 0,
             "minimum_mem_available_bytes": 64 * 1024**3,
             "no_concurrent_kimi": True,
-            "protected_musicgen": True,
+            "protected_workload": True,
         },
         "io_accounting": {
             "physical_read_source": "/proc/<pid>/io read_bytes approximation",

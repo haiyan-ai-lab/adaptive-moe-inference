@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "captured_at": "2026-08-05T14:53:25+08:00",
-  "release_updated_at": "2026-08-10T12:27:20+08:00",
+  "release_updated_at": "2026-08-12T15:58:59+08:00",
   "project_license": "Apache-2.0",
   "upstream": {
     "url": "https://github.com/gavamedia/deltafin.git",
@@ -25,11 +25,11 @@
       "raw_working_tree_patch_sha256": "28bb6ac52f19e54fee85ccde3dc80cb33b1e03ed9be1846c06456ec021f57347",
       "raw_file_manifest_sha256": "d342394a464ab334db18871934967a0a0a58631744cb8cf2a24551acdd678336",
       "overlay_files": 184,
-      "overlay_bytes": 2976533,
+      "overlay_bytes": 2976717,
       "deleted_paths": [],
-      "sanitized_overlay_tree_sha256": "19919a7deb14572355c453793c5fa1521de7526567b90ebed827c8987f52762e",
+      "sanitized_overlay_tree_sha256": "141cd023cadbf89250a3d793748e7d97285203f5da869d8aed2954e5559f26f2",
       "sanitized_target_files": 302,
-      "sanitized_target_tree_sha256": "c0f19bd6c01873c2c39812ef752cee993be8415a0570bab1a51d4f9f4bfe50e0"
+      "sanitized_target_tree_sha256": "fd50f690fa82c990ab433f79e471be2d65b1c32cad5426e3ef0548b25a4566b2"
     },
     "deltafin-pruning": {
       "provenance": "legacy-handoff-plus-repository-authored-dspark",
@@ -42,11 +42,11 @@
       "raw_file_manifest_sha256": "00d2a3fbde10ef8ff1c18573775ac9e110e0213cc00c56781eb86c1e2e0f5bcc",
       "release_update": "formal structural68 plus native K3-DSpark exact speculative path",
       "overlay_files": 296,
-      "overlay_bytes": 3562950,
+      "overlay_bytes": 3563259,
       "deleted_paths": [],
-      "sanitized_overlay_tree_sha256": "604ab432959d61d6094f8bf399d01d41902768f06b10520d288f822d91d97709",
+      "sanitized_overlay_tree_sha256": "4ae1ab61836728c06469976c8bd1862d792b3f726a6dba6be917ae7ad72fe074",
       "sanitized_target_files": 412,
-      "sanitized_target_tree_sha256": "c0c90dd60ee3696aab6dabcb56974f8c97d21e269c12e2de7bbdac39dd89e813"
+      "sanitized_target_tree_sha256": "54ac9ad7f6ea98080ce89bd2379e066e790dfbc502902936e7c4fe03f52d7231"
     },
     "deltafin-native-structural68": {
       "provenance": "repository-authored-overlay",
@@ -70,6 +70,7 @@
     "replace absolute benchmark source paths with repository-relative paths",
     "remove private report-copy paths while retaining report title and checked pages",
     "replace deployment-specific protected process names with environment-supplied patterns or markers",
+    "generalize protected-workload guard wording and evidence keys",
     "make protected-process and desktop-client guard tests portable across Linux and macOS",
     "replace links to excluded raw benchmark directories with explicit handoff-candidate status text",
     "replace imported README relative links with pinned 905d8ed upstream links",
@@ -77,12 +78,12 @@
     "allow both established 50-token and architecture-comparison 64-token quality contracts",
     "normalize trailing blank lines in two imported Markdown summaries",
     "port active-layer state contracts and row-exact-T DSpark integration onto public main while preserving fixed-width row-exact batching",
-    "exclude private prompts and raw benchmark evidence while publishing qualified aggregate results"
+    "exclude private diagnostic prompts and raw benchmark evidence while publishing the qualified performance prompt and aggregate results"
   ],
   "excluded": [
     "Kimi K3 and K3-DSpark model weights and checkpoint files",
     "virtual environments and compiled native artifacts",
-    "raw benchmark result directories and prompts",
+    "raw benchmark result directories and nonpublished diagnostic prompts",
     "private service, network and account information",
     "unrelated root-repository applications"
   ]

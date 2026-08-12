@@ -118,7 +118,7 @@ class SelectionAndScheduleTests(unittest.TestCase):
 
 
 class ProtectionTests(unittest.TestCase):
-    def test_proc_scan_reports_k3_and_audio_without_self_match(self):
+    def test_proc_scan_reports_k3_and_protected_workload_without_self_match(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for pid, command in (
@@ -129,7 +129,11 @@ class ProtectionTests(unittest.TestCase):
                 proc = root / pid
                 proc.mkdir()
                 (proc / "cmdline").write_bytes(command)
-            matches = bench.scan_protected_processes(root, own_pid=12)
+            matches = bench.scan_protected_processes(
+                root,
+                own_pid=12,
+                markers=("kimi_run.py", "protected-job"),
+            )
         self.assertEqual([item["pid"] for item in matches], [10, 11])
 
     def test_protection_refuses_service_or_process(self):

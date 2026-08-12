@@ -14,10 +14,10 @@ if [[ ! -x "${python_bin}" ]]; then
   exit 2
 fi
 
-audio="$(pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" || true)"
-if [[ -n "${audio}" ]]; then
-  echo "protected MusicGen process active; shared-expert CUDA probe blocked" >&2
-  echo "${audio}" >&2
+protected_workload="$(pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" || true)"
+if [[ -n "${protected_workload}" ]]; then
+  echo "protected workload active; shared-expert CUDA probe blocked" >&2
+  echo "${protected_workload}" >&2
   exit 3
 fi
 full_model="$(pgrep -af '[k]imi_run.py|[r]un_guarded_model.py' || true)"

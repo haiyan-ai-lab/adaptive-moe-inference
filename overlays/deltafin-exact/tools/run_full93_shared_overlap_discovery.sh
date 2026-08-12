@@ -14,7 +14,7 @@ mode=${2:-ab}
 [[ ! -e "$out" ]] || { echo "output directory already exists: $out" >&2; exit 2; }
 [[ -x "$py" ]] || { echo "Deltafin Python unavailable" >&2; exit 2; }
 if pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null; then
-  echo "protected MusicGen process present" >&2
+  echo "protected workload present" >&2
   exit 75
 fi
 if pgrep -af '[k]imi_run.py|[f]ixed_batch_decode.py' >/dev/null; then

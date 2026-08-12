@@ -21,7 +21,7 @@ class OracleCollectorContractTest(unittest.TestCase):
 
     def test_resource_and_isolation_contract(self):
         for value in (
-            "MemoryMax=96G", "MemorySwapMax=0", "protected MusicGen",
+            "MemoryMax=96G", "MemorySwapMax=0", "protected workload",
             "refusing Kimi overlap", "MemAvailable below 64 GiB",
             "K3_CUDA_EXPERT_CACHE=0", "K3_SPINE_PRELOAD_DEPTH=2",
         ):

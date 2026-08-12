@@ -11,7 +11,7 @@ systemctl --user is-active --quiet deltafin-verify-tune.service && {
   echo "refusing deltafin-verify-tune overlap" >&2; exit 3; }
 pgrep -af '[k]imi_run.py' >/dev/null && { echo "refusing Kimi overlap" >&2; exit 3; }
 pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null && {
-  echo "protected MusicGen active" >&2; exit 4; }
+  echo "protected workload active" >&2; exit 4; }
 
 available_kib="$(awk '/^MemAvailable:/ {print $2; exit}' /proc/meminfo)"
 (( available_kib >= 64 * 1024 * 1024 )) || {

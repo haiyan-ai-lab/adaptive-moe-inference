@@ -85,7 +85,7 @@ process_matches() {
 }
 
 if process_matches "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}"; then
-  echo "refusing to overlap protected audio generation" >&2
+  echo "refusing to overlap protected workload" >&2
   exit 4
 fi
 if process_matches '(^|[[:space:]/])kimi_run\.py([[:space:]]|$)'; then
@@ -524,7 +524,7 @@ plan = {
             "--property=MemorySwapMax=0",
         ],
         "preflight_each_attempt": [
-            "protected-audio-idle",
+            "protected-workload-idle",
             "no-kimi-runner",
             "MemAvailable>=48GiB",
             "output-disk>=20GiB",

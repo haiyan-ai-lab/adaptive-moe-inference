@@ -51,4 +51,4 @@ Valid answer must state random assignment balances known and unknown confounders
 
 - No quality/pruning claim from raw-continuation outputs.
 - No Top-K/expert/layer reduction in exact branch.
-- Any fallback, output mismatch, OOM, swap growth, or protected MusicGen conflict rejects exact evidence.
+- Any fallback, output mismatch, OOM, swap growth, or protected workload conflict rejects exact evidence.

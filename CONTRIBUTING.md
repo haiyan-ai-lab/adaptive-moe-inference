@@ -48,6 +48,7 @@ The commit body should explain why the change is needed. Performance commits mus
 - The scope and motivation are clear.
 - Tests or verification steps are reproducible.
 - The change contains no `.env.local`, password, token, private key, internal address, or private-session content.
-- No unauthorized operations were performed on remote infrastructure or SMB.
+- No unauthorized operations were performed on private infrastructure,
+  services or storage.
 - Performance claims come from measurements and state their statistical method and uncertainty.
 - Related documentation, change records, and technical reports are updated.

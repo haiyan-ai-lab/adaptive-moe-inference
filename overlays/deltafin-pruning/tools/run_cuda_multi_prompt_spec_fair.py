@@ -60,7 +60,7 @@ def _planning_summary(plan):
 
 - 896 路由专家、2 shared、Top-16、FP32 activation/accumulation、approx=0。
 - 每个 prompt/cell 独立 rotate {plan['repetitions']} reps；token-ID/text exact。
-- 每个模型子进程使用 `run_guarded_model.py`：MusicGen/Kimi/UVM 门禁，MemoryMax=96G，MemorySwapMax=0，启动 MemAvailable>=64GiB；服务启动另要求>=80GiB，已驻留模型运行时余量>=56GiB。
+- 每个模型子进程使用 `run_guarded_model.py`：受保护任务/Kimi/UVM 门禁，MemoryMax=96G，MemorySwapMax=0，启动 MemAvailable>=64GiB；服务启动另要求>=80GiB，已驻留模型运行时余量>=56GiB。
 - `read_bytes` 仅作物理读取近似；`rchar` 仅作逻辑读取。专家 union 来自现有 `[experts]` 输出，明确为 display-derived。
 
 ## Amdahl 与抵消瓶颈
@@ -258,7 +258,7 @@ def main(argv=None):
             return 2
 
     # One preflight plus the same guard before every bench child. The guard
-    # owns MusicGen, concurrent-Kimi, unrelated-UVM, 96G/0, and 64GiB checks.
+    # owns protected workload, concurrent-Kimi, unrelated-UVM, 96G/0, and 64GiB checks.
     # Caller must also enforce the stricter 80GiB service-admission floor;
     # K3_REQUIRE_MIN_MEM_AVAILABLE_GIB validates 56GiB in-run headroom.
     clean_env = {

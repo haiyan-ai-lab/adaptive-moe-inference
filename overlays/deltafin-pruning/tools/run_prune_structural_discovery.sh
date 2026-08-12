@@ -120,7 +120,7 @@ if [[ "$(<"$swap_max_path")" != 0 ]]; then
   exit 64
 fi
 if pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null; then
-  echo 'protected MusicGen process present; refusing structural discovery' >&2
+  echo 'protected workload present; refusing structural discovery' >&2
   exit 75
 fi
 if pgrep -af '[k]imi_run.py' >/dev/null; then

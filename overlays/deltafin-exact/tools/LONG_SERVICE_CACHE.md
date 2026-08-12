@@ -29,7 +29,7 @@ systemd-run --user \
   tools/run_cuda_long_service_cache.sh "$out"
 ```
 
-The pre-exec guard refuses to start when any protected MusicGen, concurrent
+The pre-exec guard refuses to start when any protected workload, concurrent
 Kimi/OpenAI service, or non-UI same-user NVIDIA UVM client exists; when
 MemAvailable is below 64 GiB; or when cgroup limits differ from 96 GiB/zero
 swap. Guard and benchmark share the same model lock across `exec`, closing the
@@ -60,7 +60,7 @@ is incomplete evidence and must not be promoted; rerun into a new directory.
 
 - `manifest.json`: fixed prompt, input IDs, output IDs/text, max tokens, five
   repetitions.
-- `guard.json`: MusicGen/Kimi/OpenAI/UVM, lock, >=64 GiB, MemoryMax=96G,
+- `guard.json`: protected-workload, Kimi, OpenAI and UVM checks; lock; >=64 GiB; MemoryMax=96G;
   MemorySwapMax=0.
 - `events.jsonl`: service start/ready/end plus paired server/client event for
   every request.

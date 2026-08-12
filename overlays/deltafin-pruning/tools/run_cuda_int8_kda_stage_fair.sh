@@ -31,7 +31,7 @@ if pgrep -af '[k]imi_run.py' >/dev/null; then
   exit 3
 fi
 if pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null; then
-  echo "refusing to overlap protected audio generation" >&2
+  echo "refusing to overlap protected workload" >&2
   exit 4
 fi
 

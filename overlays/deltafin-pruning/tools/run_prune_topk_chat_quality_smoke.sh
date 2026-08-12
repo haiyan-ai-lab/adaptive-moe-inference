@@ -43,7 +43,7 @@ fi
 mkdir -p "$out"
 
 if pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null; then
-  echo 'protected MusicGen process present; refusing K3 prune quality smoke' >&2
+  echo 'protected workload present; refusing K3 prune quality smoke' >&2
   exit 75
 fi
 if pgrep -af '[k]imi_run.py' >/dev/null; then

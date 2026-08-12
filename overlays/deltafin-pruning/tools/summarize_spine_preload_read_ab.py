@@ -188,7 +188,7 @@ def _guard_errors(guard: dict[str, Any], label: str) -> list[str]:
         errors.append(f"{label} guard MemAvailable below 64 GiB")
     checks = guard.get("checks")
     for field in (
-        "protected_audio_clear",
+        "protected_workload_clear",
         "concurrent_kimi_clear",
         "unrelated_same_uid_nvidia_uvm_clients_clear",
         "two_process_scans_clear",
@@ -210,7 +210,7 @@ def _guard_errors(guard: dict[str, Any], label: str) -> list[str]:
         if scan.get("clear") is not True:
             errors.append(f"{prefix} clear is not true")
         for field in (
-            "protected_audio_pids",
+            "protected_workload_pids",
             "concurrent_kimi_pids",
             "blocked_uvm_clients",
         ):

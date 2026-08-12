@@ -198,7 +198,7 @@ def write_fixture(root):
                 "captured_at_utc": f"2026-08-02T00:00:0{i}+00:00",
                 "clear": True,
                 "visible_process_count": 1,
-                "protected_audio_pids": [],
+                "protected_workload_pids": [],
                 "concurrent_kimi_pids": [],
                 "blocked_uvm_clients": [],
                 "allowed_ui_uvm_clients": [],
@@ -214,7 +214,7 @@ def write_fixture(root):
             for i in range(2)
         ],
         "checks": {
-            "protected_audio_clear": True,
+            "protected_workload_clear": True,
             "concurrent_kimi_clear": True,
             "concurrent_openai_service_clear": True,
             "unrelated_same_uid_nvidia_uvm_clients_clear": True,

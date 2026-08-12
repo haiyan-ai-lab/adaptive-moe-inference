@@ -28,7 +28,7 @@ for required in "${manifest_source}" "${guarded_runner}" "${verifier}"; do
 done
 
 # caller must launch this harness as a user systemd service with
-# MemoryMax=96G and MemorySwapMax=0. Guard verifies cgroup, protected MusicGen,
+# MemoryMax=96G and MemorySwapMax=0. Guard verifies cgroup, protected workload,
 # concurrent Kimi/OpenAI service, same-user NVIDIA UVM clients, and >=64 GiB
 # MemAvailable immediately before exec. Harness never manages user services.
 clear_inherited_performance_environment() {

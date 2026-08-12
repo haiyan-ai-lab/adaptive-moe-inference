@@ -10,7 +10,7 @@ hostmap=${K3_CUDA_HOSTMAP_LIB:-$root/bench-results/cuda-uma-mapped-poc-20260801T
 [[ ! -e "$out" ]] || { echo "output directory already exists: $out" >&2; exit 2; }
 [[ -f "$hostmap" ]] || { echo "missing host-map library: $hostmap" >&2; exit 2; }
 if pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null; then
-  echo 'protected MusicGen process present' >&2
+  echo 'protected workload present' >&2
   exit 75
 fi
 if pgrep -af '[k]imi_run.py' >/dev/null; then

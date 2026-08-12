@@ -23,7 +23,7 @@ run_mode() {
   local mode=$1
   local result="$out/$mode"
   if pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null; then
-    echo 'protected MusicGen appeared; stopping service matrix' >&2
+    echo 'protected workload appeared; stopping service matrix' >&2
     exit 75
   fi
   if pgrep -af '[k]imi_run.py|[s]erve_openai.py|[p]rune_shared_service_benchmark.py' >/dev/null; then

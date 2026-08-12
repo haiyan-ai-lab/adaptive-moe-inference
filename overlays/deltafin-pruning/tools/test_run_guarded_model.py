@@ -161,7 +161,7 @@ class GuardedModelRunnerTests(unittest.TestCase):
                 self.assertIn("guard path override is forbidden", result.stderr)
                 self.assertIn(name, result.stderr)
 
-    def test_protected_audio_fails_closed(self):
+    def test_protected_workload_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             proc_root, cgroup_root = _write_resources(root)
@@ -172,7 +172,7 @@ class GuardedModelRunnerTests(unittest.TestCase):
             ):
                 result = self.run_check(proc_root, cgroup_root, root / "guard.lock")
         self.assertEqual(result.returncode, 4)
-        self.assertIn("protected audio generation", result.stderr)
+        self.assertIn("protected workload", result.stderr)
 
     def test_existing_model_runner_fails_closed_without_self_match(self):
         with tempfile.TemporaryDirectory() as tmp:

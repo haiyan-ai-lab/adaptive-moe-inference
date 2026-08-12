@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Sequential, bounded route-trace collector. Every child is Top-16 observation
-# only. If protected audio appears, kill only this batch's own child session.
+# only. If protected workload appears, kill only this batch's own child session.
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 out_root=${1:?usage: $0 OUTPUT_DIR [REPETITIONS]}
 repetitions=${2:-1}
 single="$root/tools/run_prune_topk_chat_quality_smoke.sh"
-audio_re="${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}"
+protected_workload_re="${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}"
 
 case "$repetitions" in
   ''|*[!0-9]*|0) echo "REPETITIONS must be positive integer" >&2; exit 2 ;;
@@ -23,8 +23,8 @@ prompts=(
   "用不超过15字回答：如何备份重要文件？"
 )
 
-if pgrep -af "$audio_re" >/dev/null; then
-  echo "protected MusicGen process present; refusing trace batch" >&2
+if pgrep -af "$protected_workload_re" >/dev/null; then
+  echo "protected workload present; refusing trace batch" >&2
   exit 75
 fi
 
@@ -33,8 +33,8 @@ for rep in $(seq 1 "$repetitions"); do
     label=${labels[$index]}
     prompt=${prompts[$index]}
     out="$out_root/${label}-r${rep}"
-    if pgrep -af "$audio_re" >/dev/null; then
-      echo "protected MusicGen process appeared; stopping before ${label}" >&2
+    if pgrep -af "$protected_workload_re" >/dev/null; then
+      echo "protected workload appeared; stopping before ${label}" >&2
       exit 75
     fi
     if pgrep -af '[k]imi_run.py' >/dev/null; then
@@ -45,10 +45,10 @@ for rep in $(seq 1 "$repetitions"); do
     setsid env K3_TRACE_OVERRIDE=buffered K3_QUALITY_PROMPT="$prompt" \
       /bin/bash "$single" 16 "$out" &
     child=$!
-    stopped_for_audio=0
+    stopped_for_protected_workload=0
     while kill -0 "$child" 2>/dev/null; do
-      if pgrep -af "$audio_re" >/dev/null; then
-        stopped_for_audio=1
+      if pgrep -af "$protected_workload_re" >/dev/null; then
+        stopped_for_protected_workload=1
         kill -TERM -- "-$child" 2>/dev/null || true
         break
       fi
@@ -58,8 +58,8 @@ for rep in $(seq 1 "$repetitions"); do
     wait "$child"
     status=$?
     set -e
-    if (( stopped_for_audio )); then
-      printf '{"event":"trace_child_stopped_for_audio","label":"%s","rep":%s}\n' "$label" "$rep" >>"$out_root/batch-events.jsonl"
+    if (( stopped_for_protected_workload )); then
+      printf '{"event":"trace_child_stopped_for_protected_workload","label":"%s","rep":%s}\n' "$label" "$rep" >>"$out_root/batch-events.jsonl"
       exit 75
     fi
     if (( status != 0 )); then

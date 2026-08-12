@@ -29,6 +29,6 @@ Pages 14, 17–18, and 22–25 were rendered from a local reference copy and vis
 7. Official EAGLE-3 remains blocked on weights. MXFP8 remains approximate.
 
 All full-model work keeps user-systemd isolation, `MemorySwapMax=0`, no
-concurrent Kimi/MusicGen, CUDA active, zero fallback/OOM, and independent
+concurrent Kimi/protected workload, CUDA active, zero fallback/OOM, and independent
 token/text oracle checks.  Current user-approved diagnostic memory ceiling is
 100 GiB via explicit `K3_MEMORY_MAX_GIB=100`; default remains 96 GiB.

@@ -61,7 +61,7 @@ def _build_guard_evidence(*, events_path, resources, process_scans):
         ),
         "process_scans": scans,
         "checks": {
-            "protected_audio_clear": True,
+            "protected_workload_clear": True,
             "concurrent_kimi_clear": True,
             "concurrent_openai_service_clear": True,
             "unrelated_same_uid_nvidia_uvm_clients_clear": True,

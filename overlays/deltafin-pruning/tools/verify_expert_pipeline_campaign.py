@@ -512,7 +512,7 @@ def _check_process_scans(guard, errors, label):
         if scan.get("clear") is not True:
             errors.append(f"{prefix} clear is not true")
         for field in (
-            "protected_audio_pids",
+            "protected_workload_pids",
             "concurrent_kimi_pids",
             "blocked_uvm_clients",
         ):
@@ -655,7 +655,7 @@ def _check_guard(path, result, expected_env, campaign_contract, errors, label):
         )
     checks = guard.get("checks")
     expected_checks = {
-        "protected_audio_clear": True,
+        "protected_workload_clear": True,
         "concurrent_kimi_clear": True,
         "unrelated_same_uid_nvidia_uvm_clients_clear": True,
         "two_process_scans_clear": True,

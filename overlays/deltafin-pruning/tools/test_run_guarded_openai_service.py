@@ -46,7 +46,7 @@ class GuardEvidenceTests(unittest.TestCase):
             "captured_at_utc": "2026-08-02T00:00:00+00:00",
             "clear": True,
             "visible_process_count": 1,
-            "protected_audio_pids": [],
+            "protected_workload_pids": [],
             "concurrent_kimi_pids": [],
             "blocked_uvm_clients": [],
             "allowed_ui_uvm_clients": [],

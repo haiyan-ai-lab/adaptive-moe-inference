@@ -7,12 +7,12 @@ SOURCE = Path(__file__).with_name("run_router_trace_batch.sh").read_text()
 
 
 class RouterTraceBatchTests(unittest.TestCase):
-    def test_serial_audio_preemption_contract(self):
-        self.assertIn("pgrep -af \"$audio_re\"", SOURCE)
+    def test_serial_protected_workload_preemption_contract(self):
+        self.assertIn("pgrep -af \"$protected_workload_re\"", SOURCE)
         self.assertIn("pgrep -af '[k]imi_run.py'", SOURCE)
         self.assertIn("setsid env K3_TRACE_OVERRIDE=buffered", SOURCE)
         self.assertIn('kill -TERM -- "-$child"', SOURCE)
-        self.assertIn("trace_child_stopped_for_audio", SOURCE)
+        self.assertIn("trace_child_stopped_for_protected_workload", SOURCE)
 
     def test_keeps_top16_and_short_quality_script(self):
         self.assertIn('"$single" 16 "$out"', SOURCE)

@@ -14,5 +14,5 @@ Pages 14, 17–18, and 22–25 were rendered from a local reference copy and vis
 | MXFP8 activations | Official QAT mechanism conflicts with current FP32 exact contract. | Approximate branch only. |
 
 All full-model work remains user-systemd isolated with `MemoryMax=100G`,
-`MemorySwapMax=0`, no concurrent Kimi/MusicGen, CUDA active, fail-closed
+`MemorySwapMax=0`, no concurrent Kimi/protected workload, CUDA active, fail-closed
 telemetry, and independent output oracle checks.

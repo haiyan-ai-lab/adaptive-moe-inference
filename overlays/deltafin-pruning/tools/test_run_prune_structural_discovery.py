@@ -20,7 +20,7 @@ class StructuralDiscoveryRunnerTest(unittest.TestCase):
         self.assertIn('MemorySwapMax=0', self.text)
         self.assertIn('memory.max', self.text)
         self.assertIn('memory.swap.max', self.text)
-        self.assertIn("protected MusicGen process", self.text)
+        self.assertIn("protected workload", self.text)
         self.assertIn("Kimi process already present", self.text)
         self.assertIn('64 * 1024 * 1024', self.text)
 

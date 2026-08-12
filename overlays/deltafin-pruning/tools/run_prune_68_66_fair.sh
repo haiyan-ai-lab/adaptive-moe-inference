@@ -20,7 +20,7 @@ run_one() {
   local pair=$1 position=$2 active=$3 mask=$4
   local case_out="$out/p${pair}-${position}-a${active}"
   if pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null; then
-    echo 'protected MusicGen appeared; stopping fair matrix' >&2
+    echo 'protected workload appeared; stopping fair matrix' >&2
     exit 75
   fi
   if pgrep -af '[k]imi_run.py' >/dev/null; then

@@ -19,7 +19,7 @@ class SharedHarnessTest(unittest.TestCase):
             'K3_REQUIRE_EXACT_FULL_MOE=1', 'K3_MOE_TOP_K=16',
             'K3_CUDA_EXPERT_CACHE=368', 'K3_INT8_KDA_QKV=0',
             'K3_CUDA_INT8_DEQUANT=on', 'K3_INT8_SHARED_MAX_T=64',
-            'MemoryMax=96G', 'MemorySwapMax=0', 'protected MusicGen',
+            'MemoryMax=96G', 'MemorySwapMax=0', 'protected workload',
         ):
             self.assertIn(value, SOURCE)
 

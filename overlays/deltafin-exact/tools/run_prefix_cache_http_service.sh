@@ -6,7 +6,7 @@ py=${DELTAFIN_PYTHON:-python3}
 port=${1:-18080}
 
 if pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null; then
-  echo 'protected MusicGen process present' >&2
+  echo 'protected workload present' >&2
   exit 75
 fi
 if pgrep -af '[k]imi_run.py|[s]erve_openai.py' >/dev/null; then

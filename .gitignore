@@ -7,7 +7,6 @@
 !.env.example
 .local/
 .claude/
-fan-spark-headscale/
 
 # Internal task-bus material
 tmp/

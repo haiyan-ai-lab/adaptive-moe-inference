@@ -11,7 +11,7 @@ class FairMatrixHarnessTest(unittest.TestCase):
     def test_sequential_resource_contract(self):
         for value in (
             "INVOCATION_ID",
-            "protected MusicGen appeared",
+            "protected workload appeared",
             "concurrent Kimi appeared",
             "valid_resource_and_cuda_gates == true",
             "performance_comparable == true",

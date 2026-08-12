@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Final reproducible CPU / original-CUDA / accepted-exact-CUDA comparison.
 # Invoke only from a transient user systemd service with MemoryMax=96G and
-# MemorySwapMax=0.  Each child additionally fails closed on protected audio,
+# MemorySwapMax=0.  Each child additionally fails closed on protected workload,
 # concurrent Kimi, swap growth, output drift, or loss of full-MoE exactness.
 set -euo pipefail
 
@@ -10,7 +10,7 @@ py=${DELTAFIN_PYTHON:-python3}
 out=${1:?"usage: $0 OUTPUT_DIR"}
 
 if pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null; then
-  echo 'protected MusicGen process present; refusing final comparison' >&2
+  echo 'protected workload present; refusing final comparison' >&2
   exit 75
 fi
 if pgrep -af '[k]imi_run.py' >/dev/null; then

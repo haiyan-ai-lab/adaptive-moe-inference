@@ -388,7 +388,7 @@ def verify_campaign(root):
             errors.append("guard MemAvailable was below 64 GiB")
         checks = guard.get("checks")
         for field in (
-            "protected_audio_clear",
+            "protected_workload_clear",
             "concurrent_kimi_clear",
             "concurrent_openai_service_clear",
             "unrelated_same_uid_nvidia_uvm_clients_clear",
@@ -407,7 +407,7 @@ def verify_campaign(root):
                     errors.append(f"{label} is not an object")
                     continue
                 for field in (
-                    "protected_audio_pids",
+                    "protected_workload_pids",
                     "concurrent_kimi_pids",
                     "blocked_uvm_clients",
                     "concurrent_openai_service_pids",

@@ -123,7 +123,7 @@ validate_case() {
     .memory_max_bytes == 107374182400 and
     .memory_swap_max_bytes == 0 and
     .checks.concurrent_kimi_clear == true and
-    .checks.protected_audio_clear == true and
+    .checks.protected_workload_clear == true and
     .checks.two_process_scans_clear == true and
     .checks.unrelated_same_uid_nvidia_uvm_clients_clear == true
   ' "$out/guard.json" >/dev/null || die "$arm guard evidence failed"

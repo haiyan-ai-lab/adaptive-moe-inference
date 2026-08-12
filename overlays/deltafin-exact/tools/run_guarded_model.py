@@ -323,13 +323,13 @@ def _is_allowed_ui_identity(identity):
 
 
 def _check_processes(root):
-    audio_pids = []
+    protected_workload_pids = []
     model_pids = []
     uvm_clients = []
     allowed_uvm_clients = []
     foreign_uid_processes = 0
     visible_processes = 0
-    audio_markers = (
+    protected_workload_markers = (
         *tuple(filter(None, os.environ.get("DELTAFIN_PROTECTED_PROCESS_MARKERS", "").split(","))),
     )
     processes = list(_process_argvs(root))
@@ -346,8 +346,8 @@ def _check_processes(root):
                 6,
             ) from exc
         text = " ".join(argv).lower()
-        if any(marker in text for marker in audio_markers):
-            audio_pids.append(pid)
+        if any(marker in text for marker in protected_workload_markers):
+            protected_workload_pids.append(pid)
         if any(Path(arg).name in MODEL_RUNNER_NAMES for arg in argv):
             model_pids.append(pid)
     discovery = _discover_uvm_holder_pids(
@@ -365,10 +365,10 @@ def _check_processes(root):
             uvm_clients.append(
                 (str(pid), identity["executable"] or "unknown")
             )
-    if audio_pids:
+    if protected_workload_pids:
         raise GuardFailure(
-            "refusing to overlap protected audio generation; pids="
-            + ",".join(audio_pids),
+            "refusing to overlap protected workload; pids="
+            + ",".join(protected_workload_pids),
             4,
         )
     if model_pids:
@@ -387,7 +387,7 @@ def _check_processes(root):
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
         "clear": True,
         "visible_process_count": visible_processes,
-        "protected_audio_pids": [],
+        "protected_workload_pids": [],
         "concurrent_kimi_pids": [],
         "blocked_uvm_clients": [],
         "allowed_ui_uvm_clients": allowed_uvm_clients,
@@ -516,7 +516,7 @@ def _build_guard_evidence(*, events_path, resources, target, process_scans):
         ),
         "process_scans": scans,
         "checks": {
-            "protected_audio_clear": True,
+            "protected_workload_clear": True,
             "concurrent_kimi_clear": True,
             "unrelated_same_uid_nvidia_uvm_clients_clear": True,
             "two_process_scans_clear": True,

@@ -59,7 +59,7 @@ def main(argv=None):
         "events_jsonl_path": str(Path(events_path).resolve()),
         "process_scans": [first, second],
         "checks": {
-            "protected_audio_clear": True,
+            "protected_workload_clear": True,
             "concurrent_kimi_clear": True,
             "concurrent_service_clear": True,
             "unrelated_same_uid_nvidia_uvm_clients_clear": True,

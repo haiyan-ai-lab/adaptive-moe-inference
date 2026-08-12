@@ -108,6 +108,6 @@ bounded to 100 and timed iterations to 1000.
 
 Stop immediately on wrong device capability, SM121a magic mismatch,
 `can_implement` failure, CUDA/CUTLASS error, reference mismatch, repeat mismatch,
-non-finite timing, OOM, swap growth, protected audio activity, or any attempt to
+non-finite timing, OOM, swap growth, protected workload activity, or any attempt to
 interpret this approximate operator as Deltafin exact output. No integration or
 performance recommendation follows from build success alone.

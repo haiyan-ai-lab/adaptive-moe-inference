@@ -19,7 +19,7 @@ without increasing physical reads. Only preload depth changes. Both cells keep:
 
 ## Safety and launch
 
-Harness refuses protected MusicGen, concurrent `kimi_run.py`, an existing tune
+Harness refuses protected workload, concurrent `kimi_run.py`, an existing tune
 service, `MemAvailable <64 GiB`, wrong cgroup limits, low disk space, or an
 existing evidence directory. It also fails before model load when an unrelated
 same-user NVIDIA UVM compute client is present; known desktop/session clients

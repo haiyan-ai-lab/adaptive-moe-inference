@@ -212,7 +212,7 @@ def _write_fixture(root, *, corrupt_io=False, invalid_run=None):
                 "mem_available_bytes": MINIMUM_MEM_AVAILABLE_BYTES,
                 "minimum_mem_available_bytes": MINIMUM_MEM_AVAILABLE_BYTES,
                 "checks": {
-                    "protected_audio_clear": True,
+                    "protected_workload_clear": True,
                     "concurrent_kimi_clear": True,
                     "unrelated_same_uid_nvidia_uvm_clients_clear": True,
                     "two_process_scans_clear": True,
@@ -222,7 +222,7 @@ def _write_fixture(root, *, corrupt_io=False, invalid_run=None):
                     {
                         "captured_at_utc": "2026-08-02T00:00:00+00:00",
                         "clear": True,
-                        "protected_audio_pids": [],
+                        "protected_workload_pids": [],
                         "concurrent_kimi_pids": [],
                         "blocked_uvm_clients": [],
                         "uvm_visibility": {
@@ -233,7 +233,7 @@ def _write_fixture(root, *, corrupt_io=False, invalid_run=None):
                     {
                         "captured_at_utc": "2026-08-02T00:00:01+00:00",
                         "clear": True,
-                        "protected_audio_pids": [],
+                        "protected_workload_pids": [],
                         "concurrent_kimi_pids": [],
                         "blocked_uvm_clients": [],
                         "uvm_visibility": {
@@ -390,8 +390,8 @@ class SpinePreloadReadABSummaryTests(unittest.TestCase):
             "clear is not true": lambda guard: guard["process_scans"][0].__setitem__(
                 "clear", False
             ),
-            "protected_audio_pids": lambda guard: guard["process_scans"][0][
-                "protected_audio_pids"
+            "protected_workload_pids": lambda guard: guard["process_scans"][0][
+                "protected_workload_pids"
             ].append(42),
             "concurrent_kimi_pids": lambda guard: guard["process_scans"][0][
                 "concurrent_kimi_pids"

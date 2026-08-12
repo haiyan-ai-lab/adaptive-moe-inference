@@ -22,7 +22,7 @@ swap_max="/sys/fs/cgroup${cgroup_rel}/memory.swap.max"
   echo 'requires user-systemd MemorySwapMax=0' >&2; exit 76;
 }
 if pgrep -af "${DELTAFIN_PROTECTED_PROCESS_PATTERN:-a^}" >/dev/null; then
-  echo 'protected MusicGen process present' >&2; exit 75
+  echo 'protected workload present' >&2; exit 75
 fi
 if pgrep -af '[k]imi_run.py' >/dev/null; then
   echo 'Kimi process already present' >&2; exit 75

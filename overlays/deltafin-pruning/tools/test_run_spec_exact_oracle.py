@@ -57,6 +57,7 @@ class SpecExactRunnerTests(unittest.TestCase):
                 "SPEC_EXACT_MEMINFO_PATH": str(self.meminfo),
                 "SPEC_EXACT_SWAP_MAX_PATH": str(self.swap_max),
                 "SPEC_EXACT_DF_BIN": str(self.fake_df),
+                "DELTAFIN_PROTECTED_PROCESS_PATTERN": "protected-job",
             }
         )
         return subprocess.run(
@@ -171,7 +172,7 @@ class SpecExactRunnerTests(unittest.TestCase):
         self.assertEqual(
             contract["preflight_each_attempt"],
             [
-                "protected-audio-idle",
+                "protected-workload-idle",
                 "no-kimi-runner",
                 "MemAvailable>=48GiB",
                 "output-disk>=20GiB",
@@ -201,13 +202,13 @@ class SpecExactRunnerTests(unittest.TestCase):
         )
         self.assertTrue(plan["dry_run"])
 
-    def test_preflight_rejects_protected_audio_before_writing_output(self):
+    def test_preflight_rejects_protected_workload_before_writing_output(self):
         self.add_process(123, ["python3", "/protected/workload/protected-job"])
 
         result = self.run_script()
 
         self.assertEqual(result.returncode, 4)
-        self.assertIn("protected audio generation", result.stderr)
+        self.assertIn("protected workload", result.stderr)
         self.assertFalse(self.output.exists())
 
     def test_preflight_rejects_existing_kimi_runner(self):
