@@ -49,6 +49,19 @@ Four requests share spine and expert reads while each row is checked against its
 
 - **Current status**: [three confirmation runs](overlays/deltafin-pruning/tools/baselines/structural68-b1-b4-frozen-ROUND_SUMMARY.md) all passed 4/4 row-wise token-identical checks and every resource gate, and the path is frozen as a reproducible route for fixed-length batch workloads.
 
+### 5. Exact structural68 + K3-DSpark speculative decoding
+
+A K3-specific DSpark proposes candidate tokens while the existing Python
+structural68 target still certifies every emitted token. Active-layer state,
+partial-accept rollback, and KDA/MLA/ShortConv/AttnRes reconstruction are
+guarded by fail-closed contracts.
+
+- **Current status**: the 8/32/64-token exactness gates passed. Across three
+  qualified 64-token pairs on one fixed short prompt, P1 improved decode
+  throughput over P0 by **12.6%–17.8%** while preserving every output token
+  ID. The formal path is included but disabled by default; see the
+  [v0.4 technical report](reports/v0.4/python-structural68-dspark.md).
+
 ## Technical baselines and measured improvements
 
 **The 93-layer full profile → the 68-layer pruned profile**, on the same hardware, weights and protocol v2. Two statistical framings side by side:
@@ -75,7 +88,7 @@ The mechanisms covered in the official Kimi K3 technical report are mapped item 
 | WarpDecode token-centric MXFP4 | All bitwise exactness gates pass, but measured warp8 speedup is only 1.045× | Stop before layout conversion; do not produce a 1.45 TB offline-permuted copy |
 | KDA-aware prefix cache | Single-prefix 93-layer validation reports about 1.57× and TTFT about -36% | Extend to multiple prefixes, sparse checkpoints and service-level caching |
 | Latent router / AttnRes fusion | Not yet measured locally | Queued after WarpDecode; stop if the cumulative end-to-end estimate falls below 5% |
-| EAGLE-3 / MTP draft | The official checkpoint has `num_nextn_predict_layers=0` and ships no draft weights | Currently blocked; retained as a future direction |
+| EAGLE-3 / MTP draft | The official checkpoint has `num_nextn_predict_layers=0` and no official companion draft weights; a community K3-DSpark checkpoint is integrated separately with structural68 | Official MTP remains blocked; community DSpark is reported as a distinct, default-off exact speculative path |
 | MXFP8 activations | Conflicts with the current FP32 exactness contract | Approximate branch only |
 
 The full mapping and its supporting rationale are in the [official-report optimization map](overlays/deltafin-exact/tools/baselines/k3-official-report-optimization-map.md).
@@ -117,6 +130,18 @@ How often the cgroup memory peak reaches the ceiling differs too: the 93-layer f
 The publicly frozen path uses the 68-layer pruned profile, fixed-length four-request execution and a short-output protocol. Four requests share one weight read, reducing the process-accounted storage-read proxy/output token from 58.5 GB to 24.6 GB; in every repeat, 4/4 rows remain token-identical to their corresponding 68-layer single-stream reference outputs. Row-exactness is defined against the 68-layer pruned profile, which remains approximate relative to the 93-layer full profile; the per-request latency cost positions this path for batch workloads rather than interactive chat.
 
 This path completed three valid confirmation runs with aggregate throughput spanning 0.192–0.214 token/s. The two rotated results were about 9–10% below the unrotated result, and that variance is retained in the public range. The full contract and repeat records are in the [frozen summary](overlays/deltafin-pruning/tools/baselines/structural68-b1-b4-frozen-ROUND_SUMMARY.md) and the [row-exact summary](overlays/deltafin-pruning/tools/baselines/b4-row-exact-batched-ROUND_SUMMARY.md).
+
+### 4. structural68 + K3-DSpark
+
+P0 is the existing Python structural68 row-INT8 path; P1 is the same target
+with the optional native K3-DSpark bridge enabled. K3-DSpark proposes tokens,
+while the structural68 target remains the only authority that may emit them.
+
+The 8/32/64-token exactness gates passed. In three qualified 64-token pairs on
+one fixed short prompt, P1 remained token-identical to P0 and improved decode
+throughput by **12.6%–17.8%**. This is exactness relative to structural68, not
+Full93 quality equivalence or a universal prompt-level speed claim. See the
+[v0.4 report](reports/v0.4/python-structural68-dspark.md).
 
 ## Quality validation
 
@@ -166,7 +191,7 @@ The table below gives the **measured basis** and the **expected headroom** for e
 | Expert delivery and read reuse | Both shared-expert residency and fixed four-request sharing are measured positive; the latter cuts the process-accounted storage-read proxy/token to 24.6 GB | Single-stream read proxy/token still sits at 49.0–71.3 GiB, and batching already proves one weight read can be amortized across requests; continue with expert prefetch and read-to-compute pipelining |
 | KDA state and long context | Single-prefix prefix caching is measured positive (see the comparison table above) | Extend to multiple prefixes, sparse turn checkpoints, read-only snapshots and multi-session LRU, while continuing to evaluate FlashKDA |
 | Dynamic batching | Fixed-length four-request aggregate throughput +103.5% | Assess how much of that gain survives variable-length requests, dynamic admission and independent termination |
-| Multi-token generation | The official checkpoint has `num_nextn_predict_layers=0` and ships no draft weights; the repository already includes a [speculative decoding framework](overlays/deltafin-exact/tools/spec_decode.py) in which Kimi K3 verifies every accepted token | **Future direction**: MTP/EAGLE-3 enters end-to-end evaluation once compatible predictor weights exist; self-drafting from multi-layer intermediate states continues as a parallel alternative |
+| Multi-token generation | The official checkpoint ships no MTP draft weights; community K3-DSpark has passed the structural68 8/32/64 exactness gates and three qualified pairs | Expand prompt, long-context and service coverage; evaluate official MTP/EAGLE-3 separately if compatible weights become available |
 | Operators and kernels | FlashKDA and WarpDecode measurements are in the comparison table above | Neither measured route yet satisfies the exactness contract and the end-to-end promotion gate at once, so they currently rank below supply-side optimization |
 | Quality and reproducibility | Currently only internal short-question sampling | Extend long-context and multi-turn validation, publish a reproducible quality suite, and add repeated-run and variance reporting |
 
@@ -174,7 +199,9 @@ The table below gives the **measured basis** and the **expected headroom** for e
 
 ## Repository layout
 
-- [`overlays/`](overlays/): Kimi K3 changes overlaid on a pinned Deltafin commit (474 payloads plus provenance).
+- [`overlays/`](overlays/): exact, pruning and native structural68 source deltas over pinned Deltafin commits.
+- [`evaluation/`](evaluation/): P0/P1 qualification gates and resumable paired runners.
+- [`reports/`](reports/): versioned technical reports and machine-readable results.
 - [`environment-lock.json`](environment-lock.json): the CUDA, PyTorch, Python, toolchain, dependency and source-identity lock for the current GB10 reference environment.
 - [`tools/verify_environment.py`](tools/verify_environment.py): an offline verifier that performs no writes.
 

@@ -1,0 +1,82 @@
+{
+  "schema": "llm-tuning.python-structural68-dspark.v2",
+  "measured_at": [
+    "2026-08-09",
+    "2026-08-10"
+  ],
+  "status": "formal-opt-in",
+  "scope": {
+    "target": "Python kimi_run.py structural68 row-INT8",
+    "comparison": "P1 is exact only when its output token IDs equal P0",
+    "performance_prompt_count": 1,
+    "performance_repeats": 3,
+    "prompt_redacted": true,
+    "max_new": 64,
+    "quality_evaluation": false
+  },
+  "exactness": {
+    "relative_to": "structural68 P0",
+    "not_equivalent_to_full93": true,
+    "gates_passed_output_tokens": [
+      8,
+      32,
+      64
+    ],
+    "formal_pairs_token_exact": true
+  },
+  "qualified_pairs": [
+    {
+      "id": "A",
+      "order": "P0-then-P1",
+      "p0_decode_tps": 0.09731699108368358,
+      "p1_decode_tps": 0.1134921303526494,
+      "decode_tps_percent": 16.621084446658152,
+      "model_total_seconds_percent": -10.10533624235742,
+      "process_read_bytes_approximation_percent": -41.60830676179253,
+      "accepted_drafts": 43,
+      "submitted_drafts": 83
+    },
+    {
+      "id": "B",
+      "order": "P1-then-P0",
+      "p0_decode_tps": 0.09667092915682671,
+      "p1_decode_tps": 0.11385151909617208,
+      "decode_tps_percent": 17.772240413117114,
+      "model_total_seconds_percent": -10.36258258739149,
+      "process_read_bytes_approximation_percent": -41.28342835089105,
+      "accepted_drafts": 43,
+      "submitted_drafts": 83
+    },
+    {
+      "id": "C",
+      "order": "P0-then-P1",
+      "p0_decode_tps": 0.096682822088318,
+      "p1_decode_tps": 0.10885132150199907,
+      "decode_tps_percent": 12.585999405939319,
+      "model_total_seconds_percent": -7.685704580847885,
+      "process_read_bytes_approximation_percent": -39.06750909651745,
+      "accepted_drafts": 43,
+      "submitted_drafts": 83
+    }
+  ],
+  "published_range": {
+    "decode_tps_percent_min": 12.585999405939319,
+    "decode_tps_percent_max": 17.772240413117114,
+    "display": "+12.6% to +17.8%"
+  },
+  "qualification": {
+    "output_tokens_per_arm": 64,
+    "runtime_disables": 0,
+    "state_failures": 0,
+    "proposal_aborts": 0,
+    "cuda_sync_fallbacks": 0,
+    "cgroup_swap_bytes": 0,
+    "process_swap_bytes": 0,
+    "diagnostics_enabled": false
+  },
+  "decision": {
+    "dspark_default_enabled": false,
+    "p0_remains_default": true,
+    "claim_is_not_universal": true
+  }
+}

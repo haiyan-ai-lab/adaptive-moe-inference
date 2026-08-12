@@ -23,20 +23,24 @@ def run(command: list[str]) -> None:
 
 def safe_relative_path(value: str) -> Path:
     path = Path(value)
-    if path.is_absolute() or ".." in path.parts:
+    if not value or path == Path(".") or path.is_absolute() or ".." in path.parts:
         raise ValueError(f"unsafe manifest path: {value}")
     return path
+
+
+def regular_files(root: Path) -> list[Path]:
+    paths = sorted(path for path in root.rglob("*") if ".git" not in path.parts)
+    symlinks = [path for path in paths if path.is_symlink()]
+    if symlinks:
+        relative = symlinks[0].relative_to(root)
+        raise ValueError(f"symlink is not allowed in a published tree: {relative}")
+    return [path for path in paths if path.is_file()]
 
 
 def tree_sha256(root: Path) -> str:
     """Hash sorted path, normalized executable mode and file SHA-256 tuples."""
     digest = hashlib.sha256()
-    files = sorted(
-        path
-        for path in root.rglob("*")
-        if path.is_file() and ".git" not in path.parts
-    )
-    for path in files:
+    for path in regular_files(root):
         relative = path.relative_to(root).as_posix().encode("utf-8")
         mode = b"755" if path.stat().st_mode & 0o111 else b"644"
         file_digest = hashlib.sha256(path.read_bytes()).digest()
@@ -48,7 +52,30 @@ def tree_sha256(root: Path) -> str:
     return digest.hexdigest()
 
 
+def verify_overlay(source: Path, record: dict[str, Any]) -> None:
+    files = regular_files(source)
+    actual_files = len(files)
+    actual_bytes = sum(path.stat().st_size for path in files)
+    actual_hash = tree_sha256(source)
+    expected_files = record["overlay_files"]
+    expected_bytes = record["overlay_bytes"]
+    expected_hash = record["sanitized_overlay_tree_sha256"]
+    if actual_files != expected_files:
+        raise RuntimeError(
+            f"overlay file-count mismatch: expected {expected_files}, got {actual_files}"
+        )
+    if actual_bytes != expected_bytes:
+        raise RuntimeError(
+            f"overlay byte-count mismatch: expected {expected_bytes}, got {actual_bytes}"
+        )
+    if actual_hash != expected_hash:
+        raise RuntimeError(
+            f"overlay tree hash mismatch: expected {expected_hash}, got {actual_hash}"
+        )
+
+
 def copy_overlay(source: Path, destination: Path) -> None:
+    regular_files(source)
     for path in source.rglob("*"):
         relative = path.relative_to(source)
         target = destination / relative
@@ -67,6 +94,7 @@ def reconstruct(name: str, destination: Path, manifest: dict[str, Any]) -> str:
     record = manifest["overlays"][name]
     base = record["base_commit"]
     overlay = ROOT / "overlays" / name
+    verify_overlay(overlay, record)
 
     run(["git", "clone", "--no-checkout", upstream, str(destination)])
     run(["git", "-C", str(destination), "fetch", "origin", base])
@@ -90,12 +118,12 @@ def reconstruct(name: str, destination: Path, manifest: dict[str, Any]) -> str:
 
 
 def main() -> int:
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     parser = argparse.ArgumentParser()
-    parser.add_argument("overlay", choices=("deltafin-exact", "deltafin-pruning"))
+    parser.add_argument("overlay", choices=tuple(sorted(manifest["overlays"])))
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
 
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     actual = reconstruct(args.overlay, args.destination, manifest)
     print(
         json.dumps(

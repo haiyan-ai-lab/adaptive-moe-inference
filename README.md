@@ -49,6 +49,17 @@
 
 - **当前状态**：[三次确认运行](overlays/deltafin-pruning/tools/baselines/structural68-b1-b4-frozen-ROUND_SUMMARY.md)均通过 4/4 行逐 Token 一致性与资源门，已冻结为面向固定等长批量任务的可复验路径。
 
+### 5. structural68 + K3-DSpark 精确投机解码
+
+K3 专用 DSpark 提出候选 Token，现有 Python structural68 target 仍逐 Token
+认证；活跃层状态、部分接受回滚与 KDA/MLA/ShortConv/AttnRes 重建均采用
+fail-closed 合同。
+
+- **当前状态**：8/32/64 Token 精确性门通过；一个固定短提示的三次合格
+  64-Token 配对中，P1 相对 P0 的解码吞吐提升为 **12.6%–17.8%**，输出
+  Token ID 逐位一致。该路径正式纳入但默认关闭，详细范围与限制见
+  [v0.4 技术报告](reports/v0.4/python-structural68-dspark.md)。
+
 ## 技术对标与实测提升
 
 **93 层完整档 → 68 层裁剪档**，同机、同权重、统一协议 v2。两种统计口径并列：
@@ -75,7 +86,7 @@ Kimi K3 官方技术报告涉及的相关机制已按本地验证状态逐项映
 | WarpDecode Token 中心 MXFP4 | 逐位一致性门全部通过，但 warp8 实测仅 1.045× | 停在布局转换之前，不生成 1.45 TB 离线重排副本 |
 | KDA 感知前缀缓存 | 单前缀 93 层验证约 1.57×，TTFT 约 -36% | 扩展到多前缀、稀疏检查点与服务化缓存 |
 | Latent 路由 / AttnRes 融合 | 尚未本地实测 | 排在 WarpDecode 之后；累计端到端估计低于 5% 即停 |
-| EAGLE-3 / MTP draft | 官方检查点 `num_nextn_predict_layers=0`，无配套 draft 权重 | 当前阻塞，列为后续方向 |
+| EAGLE-3 / MTP draft | 官方检查点 `num_nextn_predict_layers=0`，无官方配套 draft 权重；社区 K3-DSpark 已作为独立外部 checkpoint 接入 structural68 | 官方 MTP 仍阻塞；社区 DSpark 作为默认关闭的精确投机路径单独报告 |
 | MXFP8 激活 | 与当前 FP32 精确合同冲突 | 仅进入近似分支 |
 
 完整对照与判定依据见 [官方报告优化映射](overlays/deltafin-exact/tools/baselines/k3-official-report-optimization-map.md)。
@@ -117,6 +128,17 @@ cgroup 内存峰值的触顶情况也不同：93 层完整档的 12 次运行全
 公开冻结路径采用 68 层裁剪档、固定等长四路和短输出协议。四个请求共享同一次权重读取，进程级存储读取代理/Token 从 58.5 GB 降至 24.6 GB；每轮 4/4 行均与各自 68 层裁剪档单流参考输出逐 Token 一致。这里的逐行一致性以 68 层裁剪档为参考，相对 93 层完整档仍属于近似运行档；其单请求延迟代价使该路径定位于批量任务而非交互聊天。
 
 该路径已完成三次有效确认运行，聚合吞吐范围为 0.192–0.214 token/s；两次轮换结果较未轮换结果低约 9–10%，该离散度作为公开区间保留。完整合同与复验记录见 [冻结摘要](overlays/deltafin-pruning/tools/baselines/structural68-b1-b4-frozen-ROUND_SUMMARY.md)与[逐行一致性摘要](overlays/deltafin-pruning/tools/baselines/b4-row-exact-batched-ROUND_SUMMARY.md)。
+
+### 4. structural68 + K3-DSpark
+
+P0 是现有 Python structural68 row-INT8 路径；P1 是同一 target 显式开启
+Native K3-DSpark。DSpark 只提出候选，structural68 target 是唯一可以输出 Token
+的裁判。
+
+8/32/64 Token 精确性门均通过。在一个固定短提示的三次合格 64-Token 配对中，
+P1 与 P0 逐 Token 一致，解码吞吐提升 **12.6%–17.8%**。这是相对于
+structural68 的精确性，不是 Full93 质量等价，也不是对任意提示的普遍加速承诺。
+详见 [v0.4 报告](reports/v0.4/python-structural68-dspark.md)。
 
 ## 质量验证
 
@@ -166,7 +188,7 @@ Kimi K3 官方配置中，MoE 的 latent 维度 `routed_expert_hidden_size` 为 
 | 专家供给与读取复用 | 共享专家常驻与固定四路共享读取均已实测正收益；后者把进程级存储读取代理/Token 压到 24.6 GB | 单流侧读取代理/Token 仍在 49.0–71.3 GiB 量级，批处理已证明同一份权重可被多请求摊薄；继续推进专家预取与读取-计算流水 |
 | KDA 状态与长上下文 | 单前缀前缀缓存已实测正收益（见上节对照表） | 扩展到多前缀、稀疏轮次检查点、只读快照与多会话 LRU，并继续评估 FlashKDA |
 | 动态批处理 | 固定等长四路聚合吞吐 +103.5% | 评估该收益在不等长请求、动态加入与独立结束场景中能保留多少 |
-| 多 Token 生成 | 官方检查点 `num_nextn_predict_layers=0`，无配套 draft 权重；仓库已具备由 Kimi K3 逐 Token 验证的[投机解码框架](overlays/deltafin-exact/tools/spec_decode.py) | **后续方向**：MTP/EAGLE-3 在具备兼容预测层权重后进入端到端评估；基于多层中间状态的自生成草稿方案作为并行备选路线继续探索 |
+| 多 Token 生成 | 官方检查点无 MTP draft 权重；社区 K3-DSpark 已在 structural68 上通过 8/32/64 精确性门并完成三次合格配对 | 扩大提示、长上下文和服务态覆盖；官方 MTP/EAGLE-3 在具备兼容权重后单独评估 |
 | 算子与内核 | FlashKDA 与 WarpDecode 的实测结果见上节对照表 | 已测的这两条路线尚未同时满足精确性合同与端到端晋级条件，因此当前优先级低于供给侧优化 |
 | 质量与复现 | 当前仅内部短题抽查 | 扩展长上下文与多轮验证，建立公开可复现的质量评测，并增加重复运行与方差统计 |
 
@@ -174,7 +196,9 @@ Kimi K3 官方配置中，MoE 的 latent 维度 `routed_expert_hidden_size` 为 
 
 ## 仓库结构
 
-- [`overlays/`](overlays/)：基于指定 Deltafin commit 的 Kimi K3 变更覆盖层（474 个 payload + 来源元数据）。
+- [`overlays/`](overlays/)：基于固定 Deltafin commits 的 exact、pruning 与 native structural68 源码增量。
+- [`evaluation/`](evaluation/)：P0/P1 资格门与可恢复配对运行脚本。
+- [`reports/`](reports/)：版本化技术报告与机器可读结果。
 - [`environment-lock.json`](environment-lock.json)：当前 GB10 参考环境的 CUDA、PyTorch、Python、编译链、依赖与源码身份锁。
 - [`tools/verify_environment.py`](tools/verify_environment.py)：不联网、不写文件的环境锁校验器。
 

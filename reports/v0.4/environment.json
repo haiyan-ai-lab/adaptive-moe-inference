@@ -1,0 +1,43 @@
+{
+  "schema": "llm-tuning.spark-environment.v2",
+  "measurement_dates": [
+    "2026-08-09",
+    "2026-08-10"
+  ],
+  "platform": {
+    "architecture": "aarch64",
+    "kernel": "6.17.0-1029-nvidia",
+    "gpu": "NVIDIA GB10",
+    "driver": "580.173.02",
+    "unified_memory_bytes": 130662936576
+  },
+  "runtime": {
+    "python": "3.12.3",
+    "torch": "2.11.0+cu130",
+    "torch_cuda": "13.0",
+    "cuda_available": true,
+    "rustc": "1.95.0 (59807616e 2026-04-14)",
+    "cargo": "1.95.0 (f2d3ce0bd 2026-03-21)"
+  },
+  "artifacts": {
+    "target": {
+      "repository": "moonshotai/Kimi-K3",
+      "revision": "c5d1dd4c428bd1ce8b88c5044f3b6ccde9e3b721"
+    },
+    "dspark": {
+      "repository": "Inferact/Kimi-K3-DSpark",
+      "revision": "cf6b8244620e7ea4b0651d214f28e89eac75bed6",
+      "weights_sha256": "f9972a636d92a11994cdcfc88fd4c5b5d50d6eb2a89af016031593b8c65c2053",
+      "weights_bytes": 7124633450,
+      "dtype": "BF16",
+      "parameter_count": 3562312961,
+      "trust_remote_code": false
+    }
+  },
+  "resource_contract": {
+    "memory_max_gib": 100,
+    "memory_swap_max": 0,
+    "cuda_sync_fallback_max": 0,
+    "protected_process_scan": true
+  }
+}

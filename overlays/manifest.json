@@ -1,18 +1,22 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "captured_at": "2026-08-05T14:53:25+08:00",
-  "release_updated_at": "2026-08-06T22:37:17+08:00",
+  "release_updated_at": "2026-08-10T12:27:20+08:00",
   "project_license": "Apache-2.0",
   "upstream": {
     "url": "https://github.com/gavamedia/deltafin.git",
-    "license_form": "MIT license with flash-linear-attention and Kimi K3 notices",
+    "license_form": "MIT license text with flash-linear-attention and Kimi K3 notices",
     "base_license_commit": "905d8ed145776a75e08344094dc5ed819dca775f",
     "base_license_sha256": "c80ce622e2c1e08fe7183cc01d73bcecf7c391cbdb7a7cbffa703440168d3be0",
     "preserved_license_file": "LICENSE.deltafin",
+    "native_base_license_commit": "f590b7d3b7f0643998008aebf979a6f42c7fba59",
+    "native_base_license_sha256": "5eac7739ba4958255e85a12d4390eca45e0f568147da49c682e048661d2590c1",
+    "preserved_native_license_file": "LICENSE.deltafin-native",
     "public_provenance_notice_file": "docs/THIRD_PARTY_NOTICES.md"
   },
   "overlays": {
     "deltafin-exact": {
+      "provenance": "legacy-handoff-snapshot",
       "base_commit": "905d8ed145776a75e08344094dc5ed819dca775f",
       "source_snapshot_commit": "0519f636b641ed9d14b602a2ef5e423360812313",
       "source_branch": "codex/cuda-moe-gb10",
@@ -28,6 +32,7 @@
       "sanitized_target_tree_sha256": "c0f19bd6c01873c2c39812ef752cee993be8415a0570bab1a51d4f9f4bfe50e0"
     },
     "deltafin-pruning": {
+      "provenance": "legacy-handoff-plus-repository-authored-dspark",
       "base_commit": "905d8ed145776a75e08344094dc5ed819dca775f",
       "source_snapshot_commit": "c7a020cff09024ee590a53a5ab9698377cb77fd0",
       "source_branch": "codex/k3-pruning-poc",
@@ -35,12 +40,26 @@
       "working_tree_untracked_files_at_capture": 49,
       "raw_working_tree_patch_sha256": "3d8e577289899beb25bdf27196167d50bb9b56a5ba6f86dd2b236a2e5f506100",
       "raw_file_manifest_sha256": "00d2a3fbde10ef8ff1c18573775ac9e110e0213cc00c56781eb86c1e2e0f5bcc",
-      "overlay_files": 290,
-      "overlay_bytes": 3416257,
+      "release_update": "formal structural68 plus native K3-DSpark exact speculative path",
+      "overlay_files": 296,
+      "overlay_bytes": 3562950,
       "deleted_paths": [],
-      "sanitized_overlay_tree_sha256": "930575807f60500401019e511c3df6c9c0200200e25458401fd8fba1cee72928",
-      "sanitized_target_files": 406,
-      "sanitized_target_tree_sha256": "bf99a4fcec12be30c43ba7e76d89bcbff2ee3c5af99f0b5b15edf8f33c8eb194"
+      "sanitized_overlay_tree_sha256": "604ab432959d61d6094f8bf399d01d41902768f06b10520d288f822d91d97709",
+      "sanitized_target_files": 412,
+      "sanitized_target_tree_sha256": "c0c90dd60ee3696aab6dabcb56974f8c97d21e269c12e2de7bbdac39dd89e813"
+    },
+    "deltafin-native-structural68": {
+      "provenance": "repository-authored-overlay",
+      "published_at": "2026-08-10T12:27:20+08:00",
+      "base_commit": "f590b7d3b7f0643998008aebf979a6f42c7fba59",
+      "base_files": 190,
+      "base_tree_sha256": "0ee93b0e790067a1729ea25881f923f6aae177c94dd72231076c55dbfa24ae00",
+      "overlay_files": 27,
+      "overlay_bytes": 2225577,
+      "deleted_paths": [],
+      "sanitized_overlay_tree_sha256": "b0525c84a22c894b631aa297e85ffd228e310af8a62140e09fae748961220039",
+      "sanitized_target_files": 193,
+      "sanitized_target_tree_sha256": "ed2443b56f1b148afe2a0892a7bbf14747fb6a5ee91ba051df401ff20c1c90dd"
     }
   },
   "tree_hash_algorithm": "SHA-256 over sorted path NUL normalized-mode NUL binary-file-SHA256 tuples",
@@ -56,12 +75,14 @@
     "replace imported README relative links with pinned 905d8ed upstream links",
     "clarify /proc read_bytes labels as process-read proxies in public summaries",
     "allow both established 50-token and architecture-comparison 64-token quality contracts",
-    "normalize trailing blank lines in two imported Markdown summaries"
+    "normalize trailing blank lines in two imported Markdown summaries",
+    "port active-layer state contracts and row-exact-T DSpark integration onto public main while preserving fixed-width row-exact batching",
+    "exclude private prompts and raw benchmark evidence while publishing qualified aggregate results"
   ],
   "excluded": [
-    "model weights and expert files",
-    "virtual environments",
-    "raw benchmark result directories",
+    "Kimi K3 and K3-DSpark model weights and checkpoint files",
+    "virtual environments and compiled native artifacts",
+    "raw benchmark result directories and prompts",
     "private service, network and account information",
     "unrelated root-repository applications"
   ]
