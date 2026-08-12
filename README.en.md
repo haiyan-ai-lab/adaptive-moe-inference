@@ -51,16 +51,22 @@ Four requests share spine and expert reads while each row is checked against its
 
 ### 5. Exact structural68 + K3-DSpark speculative decoding
 
-A K3-specific DSpark proposes candidate tokens while the existing Python
-structural68 target still certifies every emitted token. Active-layer state,
-partial-accept rollback, and KDA/MLA/ShortConv/AttnRes reconstruction are
-guarded by fail-closed contracts.
+DSpark proposes candidate tokens first, while structural68 performs the final
+verification. Candidates that fail verification are not emitted.
 
-- **Current status**: the 8/32/64-token exactness gates passed. Across three
-  qualified 64-token pairs on one fixed short prompt, P1 improved decode
-  throughput over P0 by **12.6%–17.8%** while preserving every output token
-  ID. The formal path is included but disabled by default; see the
-  [v0.4 technical report](reports/v0.4/python-structural68-dspark.md).
+- In the 8- and 64-token comparisons, enabling DSpark preserved every output
+  token ID; the 32-token internal audit/replay-oracle gate also passed.
+- Across three qualified 64-token pairs on the
+  [published fixed math prompt](evaluation/prompts/math-short.prompt.txt),
+  decode throughput improved by **12.6%–17.8%**.
+- The path is disabled by default. Use the release runner to reproduce the
+  performance result; manual runs must set `K3_SPEC_AUDIT=0`, otherwise
+  diagnostic auditing reduces the measured speed.
+
+Exactness here is relative to the structural68 baseline, not equivalence to
+Full93, and the performance range is not a universal claim across prompts. See
+the [v0.4 report](reports/v0.4/python-structural68-dspark.md#english-summary)
+for the complete scope and limitations.
 
 ## Technical baselines and measured improvements
 
@@ -137,11 +143,14 @@ P0 is the existing Python structural68 row-INT8 path; P1 is the same target
 with the optional native K3-DSpark bridge enabled. K3-DSpark proposes tokens,
 while the structural68 target remains the only authority that may emit them.
 
-The 8/32/64-token exactness gates passed. In three qualified 64-token pairs on
-one fixed short prompt, P1 remained token-identical to P0 and improved decode
-throughput by **12.6%–17.8%**. This is exactness relative to structural68, not
-Full93 quality equivalence or a universal prompt-level speed claim. See the
-[v0.4 report](reports/v0.4/python-structural68-dspark.md).
+The 8- and 64-token P0/P1 comparisons passed token-ID exactness, and the
+32-token internal audit/replay-oracle gate passed. In three qualified 64-token
+pairs on the [published fixed prompt](evaluation/prompts/math-short.prompt.txt),
+P1 remained token-identical to P0 and improved decode throughput by
+**12.6%–17.8%**. Reproducing this figure requires the release runner or an
+explicit `K3_SPEC_AUDIT=0`. This is exactness relative to structural68, not
+Full93 quality equivalence or a universal speedup claim across prompts. See the
+[v0.4 report](reports/v0.4/python-structural68-dspark.md#english-summary).
 
 ## Quality validation
 

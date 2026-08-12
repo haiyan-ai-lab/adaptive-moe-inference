@@ -18,7 +18,13 @@ cannot be relaxed in this publication runner. The runtime itself remains
 conservative and does not load DSpark unless `K3_UAG_DRAFT=native-dspark` plus
 the external bridge and checkpoint paths are explicitly supplied.
 
-Prompts, credentials, model paths and raw events are deliberately absent from
-Git. Supply them through the documented environment variables and retain raw
+The qualified performance prompt is published at
+[`prompts/math-short.prompt.txt`](prompts/math-short.prompt.txt). The release
+runner sets `K3_SPEC_AUDIT=0`; manual runs must set the same value for a
+comparable performance measurement because the runtime's conservative `auto`
+mode enables diagnostic auditing whenever speculative decoding is active.
+
+Credentials, model paths and raw events remain deliberately absent from Git.
+Supply them through the documented environment variables and retain raw
 evidence under an ignored local directory. The K3 and K3-DSpark checkpoints
 must be obtained separately under their respective licenses.

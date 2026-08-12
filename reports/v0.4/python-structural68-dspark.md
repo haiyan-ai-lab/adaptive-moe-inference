@@ -1,5 +1,22 @@
 # Python structural68 接入 K3-DSpark
 
+## English summary
+
+K3-DSpark is integrated as an explicit, default-off option in the existing
+Python structural68 path. The structural68 target remains the final authority
+for every emitted token. The 8- and 64-token P0/P1 comparisons passed token-ID
+exactness, while the 32-token internal audit/replay-oracle gate passed. Across
+three qualified 64-token pairs on the
+[published fixed math prompt](../../evaluation/prompts/math-short.prompt.txt),
+P1 improved decode throughput over P0 by **12.6%–17.8%**.
+
+This result is exact only relative to structural68 P0, not equivalent to the
+Full93 model, and it is not a universal speedup claim across prompts. The path
+remains disabled by default. Reproduce the performance result with the release
+runner, or set `K3_SPEC_AUDIT=0` explicitly for a manual run; the runtime's
+conservative `auto` mode enables diagnostic auditing when speculative decoding
+is active and therefore lowers measured performance.
+
 ## 结论
 
 K3-DSpark 已接入现有 Python structural68 推理路径，形成同一程序内可开关的
@@ -13,7 +30,9 @@ P0/P1 对照。正式配对运行中，P1 的 64 个输出 Token ID 与 P0 逐�
 机器可读结果见
 [`python-structural68-dspark-results.json`](python-structural68-dspark-results.json)，
 运行环境见 [`environment.json`](environment.json)。原始 events、guard、stdout/stderr、
-提示词和内部诊断样本保存在 Git 忽略的本地证据目录，不随仓库发布。
+内部诊断样本保存在 Git 忽略的本地证据目录，不随仓库发布。正式性能
+提示词已单独公开在
+[`evaluation/prompts/math-short.prompt.txt`](../../evaluation/prompts/math-short.prompt.txt)。
 
 ## P0 与 P1
 
@@ -28,7 +47,9 @@ revision `cf6b8244620e7ea4b0651d214f28e89eac75bed6` 的
 `Inferact/Kimi-K3-DSpark`，从 target 物理层 `2,23,47,71,89` 获取 BF16 hidden
 rows，并由 structural68 target 认证每个候选 Token。
 正式配对脚本固定使用 `K3_DSPARK_TARGET_COMMIT=row-exact-T`、
-`K3_ROW_EXACT_T=1` 与 `K3_KDA_RECURRENT_T=1`。
+`K3_ROW_EXACT_T=1`、`K3_KDA_RECURRENT_T=1` 与 `K3_SPEC_AUDIT=0`。手工开启
+DSpark 时，运行时默认的 `K3_SPEC_AUDIT=auto` 会同时开启诊断审计，因此不能
+与本报告的性能数字直接对比。
 
 ## 关键实现
 

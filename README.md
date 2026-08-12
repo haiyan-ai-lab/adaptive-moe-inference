@@ -51,14 +51,19 @@
 
 ### 5. structural68 + K3-DSpark 精确投机解码
 
-K3 专用 DSpark 提出候选 Token，现有 Python structural68 target 仍逐 Token
-认证；活跃层状态、部分接受回滚与 KDA/MLA/ShortConv/AttnRes 重建均采用
-fail-closed 合同。
+DSpark 先提出候选 Token，structural68 负责最终验证；未通过验证的候选
+不会输出。
 
-- **当前状态**：8/32/64 Token 精确性门通过；一个固定短提示的三次合格
-  64-Token 配对中，P1 相对 P0 的解码吞吐提升为 **12.6%–17.8%**，输出
-  Token ID 逐位一致。该路径正式纳入但默认关闭，详细范围与限制见
-  [v0.4 技术报告](reports/v0.4/python-structural68-dspark.md)。
+- 8 和 64 Token 对照中，开启与关闭 DSpark 的输出 Token ID 逐位一致；
+  32 Token 内部 audit/replay-oracle 门也已通过。
+- 在[公开的固定数学提示](evaluation/prompts/math-short.prompt.txt)、64 Token 输出和
+  三次合格配对中，解码吞吐提升 **12.6%–17.8%**。
+- 该路径默认关闭。复现性能请使用发布脚本；手工运行需显式设置
+  `K3_SPEC_AUDIT=0`，否则诊断审计会降低测得速度。
+
+上述一致性相对于 structural68 基线，不代表与 Full93 等价；性能区间也不
+外推到任意提示。详细范围与限制见
+[v0.4 技术报告](reports/v0.4/python-structural68-dspark.md)。
 
 ## 技术对标与实测提升
 
@@ -135,9 +140,12 @@ P0 是现有 Python structural68 row-INT8 路径；P1 是同一 target 显式开
 Native K3-DSpark。DSpark 只提出候选，structural68 target 是唯一可以输出 Token
 的裁判。
 
-8/32/64 Token 精确性门均通过。在一个固定短提示的三次合格 64-Token 配对中，
-P1 与 P0 逐 Token 一致，解码吞吐提升 **12.6%–17.8%**。这是相对于
-structural68 的精确性，不是 Full93 质量等价，也不是对任意提示的普遍加速承诺。
+8 和 64 Token 通过 P0/P1 Token ID 一致性门，32 Token 通过内部
+audit/replay-oracle 门。在一个[公开固定提示](evaluation/prompts/math-short.prompt.txt)
+的三次合格 64-Token 配对中，P1 与 P0 逐 Token 一致，解码吞吐提升
+**12.6%–17.8%**。复现该数字时需使用发布脚本，或显式设置
+`K3_SPEC_AUDIT=0`。这是相对 structural68 的精确性，不是 Full93 质量等价，
+也不是对任意提示的普遍加速承诺。
 详见 [v0.4 报告](reports/v0.4/python-structural68-dspark.md)。
 
 ## 质量验证

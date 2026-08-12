@@ -10,17 +10,21 @@
     "comparison": "P1 is exact only when its output token IDs equal P0",
     "performance_prompt_count": 1,
     "performance_repeats": 3,
-    "prompt_redacted": true,
+    "prompt_redacted": false,
+    "prompt_path": "evaluation/prompts/math-short.prompt.txt",
+    "prompt_sha256": "355e3be71d2ff9ce635cc67b05f8ea9640389b2a8484b586d23ded2c42c68465",
     "max_new": 64,
     "quality_evaluation": false
   },
   "exactness": {
     "relative_to": "structural68 P0",
     "not_equivalent_to_full93": true,
-    "gates_passed_output_tokens": [
+    "p0_p1_token_id_gates": [
       8,
-      32,
       64
+    ],
+    "internal_audit_replay_oracle_gates": [
+      32
     ],
     "formal_pairs_token_exact": true
   },
